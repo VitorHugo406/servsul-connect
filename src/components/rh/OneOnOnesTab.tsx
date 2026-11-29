@@ -182,9 +182,9 @@ function OneOnOneDialog({ o, ev, onClose, onChanged, onDelete, onNext, canDelete
   };
   return (
     <Dialog open onOpenChange={(v) => { if (!v && !busy) onClose(); }}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="flex max-w-2xl flex-col max-md:max-h-[88vh]">
         <DialogHeader><DialogTitle>1:1 · {pname(pair[0])} e {pname(pair[1])}</DialogTitle><DialogDescription asChild><div className="flex flex-wrap items-center gap-x-3 gap-y-1"><span>{fmtDH(x.scheduled_at)}{x.duration_min ? ` · ${x.duration_min} min` : ''}</span><WhereLine ev={ev} />{x.status === 'scheduled' ? <JoinButton ev={ev} title={ev?.title || '1:1'} /> : null}</div></DialogDescription></DialogHeader>
-        <div className="cx-form max-h-[62vh] overflow-auto pr-1">
+        <div className="cx-form min-h-0 flex-1 overflow-auto pr-1">
           <div>
             <label className="cx-l">Pauta</label>
             <div className="flex flex-col gap-1">{x.agenda.map((it) => <div key={it.id} className="flex items-center gap-2 rounded-[10px] bg-muted/50 px-3 py-1.5 text-sm"><span className="flex-1">{it.text}</span><span className="text-[11px] text-muted-foreground">{pname(byId.get(it.by || ''))}</span><button type="button" className="cx-iconbtn" aria-label="Remover assunto" onClick={() => setX({ ...x, agenda: x.agenda.filter((a) => a.id !== it.id) })}><Trash2 className="h-3.5 w-3.5" /></button></div>)}</div>

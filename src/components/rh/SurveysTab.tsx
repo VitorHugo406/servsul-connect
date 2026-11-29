@@ -137,14 +137,21 @@ export function SurveysTab({ isManager }: { isManager: boolean }) {
 function SurveyEditor({ value, onClose, onSaved }: { value: S | null; onClose: () => void; onSaved: () => void }) {
   const [s, setS] = useState<S | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setS(value ? { ...value, questions: value.questions.map((q) => ({ ...q })) } : null); }, [value]);
+  // dia de encerramento como texto (AAAA-MM-DD, hora local): só vira data ao salvar, senão o campo pula enquanto se digita o ano
+  const [day, setDay] = useState('');
+  useEffect(() => {
+    setS(value ? { ...value, questions: value.questions.map((q) => ({ ...q })) } : null);
+    if (value?.closes_at) { const d = new Date(value.closes_at); setDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); } else setDay('');
+  }, [value]);
   if (!s) return null;
+  const todayStr = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+  const dayBad = !!day && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < todayStr || Number(day.slice(0, 4)) > new Date().getFullYear() + 5);
   const setQ = (id: string, p: Partial<Q>) => setS({ ...s, questions: s.questions.map((q) => (q.id === id ? { ...q, ...p } : q)) });
   const ok = s.title.trim() && s.questions.length && s.questions.every((q) => q.label.trim() && (q.type !== 'choice' || (q.options || []).filter((o) => o.trim()).length >= 2));
   const save = async () => {
-    if (!ok) return;
+    if (!ok || dayBad) return;
     setBusy(true);
-    const row = { title: s.title.trim(), intro: s.intro?.trim() || null, kind: s.kind, questions: s.questions.map((q) => ({ id: q.id, type: q.type, label: q.label.trim(), ...(q.type === 'choice' ? { options: (q.options || []).map((o) => o.trim()).filter(Boolean) } : {}) })), target_sectors: s.target_sectors?.length ? s.target_sectors : null, closes_at: s.closes_at || null };
+    const row = { title: s.title.trim(), intro: s.intro?.trim() || null, kind: s.kind, questions: s.questions.map((q) => ({ id: q.id, type: q.type, label: q.label.trim(), ...(q.type === 'choice' ? { options: (q.options || []).map((o) => o.trim()).filter(Boolean) } : {}) })), target_sectors: s.target_sectors?.length ? s.target_sectors : null, closes_at: day ? new Date(`${day}T23:59:00`).toISOString() : null };
     const { error } = s.id ? await db.from('surveys').update(row).eq('id', s.id) : await db.from('surveys').insert(row);
     setBusy(false);
     if (error) { toast.error('Não foi possível salvar. Só gestores e administradores criam pesquisas.'); return; }
@@ -152,13 +159,13 @@ function SurveyEditor({ value, onClose, onSaved }: { value: S | null; onClose: (
   };
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="flex max-w-2xl flex-col max-md:max-h-[88vh]">
         <DialogHeader><DialogTitle>{s.id ? 'Editar pesquisa' : 'Nova pesquisa'}</DialogTitle><DialogDescription>As respostas são anônimas. Os resultados aparecem a partir de 3 respostas.</DialogDescription></DialogHeader>
-        <div className="cx-form max-h-[62vh] overflow-auto pr-1">
+        <div className="cx-form min-h-0 flex-1 overflow-auto pr-1">
           <div><label className="cx-l" htmlFor="sv-t">Título</label><Input id="sv-t" value={s.title} maxLength={160} onChange={(e) => setS({ ...s, title: e.target.value })} /></div>
           <div><label className="cx-l" htmlFor="sv-i">Apresentação</label><Textarea id="sv-i" rows={2} maxLength={2000} value={s.intro || ''} onChange={(e) => setS({ ...s, intro: e.target.value })} /></div>
           <div><label className="cx-l">Quem responde</label><SectorPicker value={s.target_sectors || []} onChange={(v) => setS({ ...s, target_sectors: v })} /></div>
-          <div className="cx-two"><div><label className="cx-l" htmlFor="sv-c">Encerra em</label><Input id="sv-c" type="date" value={s.closes_at ? s.closes_at.slice(0, 10) : ''} onChange={(e) => setS({ ...s, closes_at: e.target.value ? new Date(`${e.target.value}T23:59:00`).toISOString() : null })} /></div></div>
+          <div className="cx-two"><div><label className="cx-l" htmlFor="sv-c">Encerra em</label><Input id="sv-c" type="date" min={todayStr} value={day} onChange={(e) => setDay(e.target.value)} aria-invalid={dayBad || undefined} />{dayBad ? <p className="mt-1 text-xs text-destructive">Escolha uma data a partir de hoje.</p> : <p className="mt-1 text-xs text-muted-foreground">{day ? 'A pesquisa fecha às 23:59 deste dia.' : 'Sem data: fica aberta até você encerrar.'}</p>}</div></div>
           <label className="cx-l">Perguntas</label>
           {s.questions.map((q, i) => (
             <div key={q.id} className="rounded-[12px] border border-border p-3">
@@ -175,7 +182,7 @@ function SurveyEditor({ value, onClose, onSaved }: { value: S | null; onClose: (
           ))}
           {s.questions.length < 40 ? <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => setS({ ...s, questions: [...s.questions, { id: rid(), type: 'scale', label: '' }] })}><Plus className="mr-1.5 h-4 w-4" />Adicionar pergunta</Button> : null}
         </div>
-        <DialogFooter><Button variant="outline" onClick={onClose} disabled={busy}>Cancelar</Button><Button onClick={() => void save()} disabled={busy || !ok}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Salvar rascunho</Button></DialogFooter>
+        <DialogFooter><Button variant="outline" onClick={onClose} disabled={busy}>Cancelar</Button><Button onClick={() => void save()} disabled={busy || !ok || dayBad}>{busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Salvar rascunho</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -201,9 +208,9 @@ function SurveyAnswer({ s, onClose, onDone }: { s: S | null; onClose: () => void
   );
   return (
     <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="flex max-w-xl flex-col max-md:max-h-[88vh]">
         <DialogHeader><DialogTitle>{s.title}</DialogTitle><DialogDescription>{s.intro || 'Sua resposta é anônima.'}</DialogDescription></DialogHeader>
-        <div className="flex max-h-[60vh] flex-col gap-4 overflow-auto pr-1">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto pr-1">
           {s.questions.map((q, i) => (
             <div key={q.id}>
               <div className="mb-2 text-sm font-medium">{i + 1}. {q.label}</div>
@@ -228,11 +235,11 @@ function SurveyResults({ s, onClose }: { s: S | null; onClose: () => void }) {
   const bar = (n: number, max: number) => <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${max ? Math.round((n / max) * 100) : 0}%` }} /></div>;
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="flex max-w-2xl flex-col max-md:max-h-[88vh]">
         <DialogHeader><DialogTitle>Resultados</DialogTitle><DialogDescription>{s.title}{r ? ` · ${r.total} de ${r.invited} pessoas responderam` : ''}</DialogDescription></DialogHeader>
         {!r ? <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
           : r.total < r.min ? <p className="py-8 text-center text-sm text-muted-foreground">Para proteger o anonimato, os resultados aparecem a partir de {r.min} respostas. Até agora: {r.total}.</p>
-          : <div className="flex max-h-[62vh] flex-col gap-4 overflow-auto pr-1">
+          : <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto pr-1">
             <div className="self-end"><ExportMenu className="dk-btn" getData={() => ({ name: `resultados-${s.title}`, sheet: 'Resultados', headers: ['Pergunta', 'Tipo', 'Respostas', 'Média', 'eNPS', 'Detalhe'], rows: r.questions.map((q) => [q.label, QT[q.type as Q['type']] || q.type, q.n ?? (q.answers?.length ?? (q.counts || []).reduce((a, b) => a + b, 0)), q.avg ?? '', q.score ?? '', q.type === 'choice' ? (q.options || []).map((o, i) => `${o}: ${q.counts?.[i] ?? 0}`).join(' | ') : q.type === 'text' ? (q.answers || []).join(' | ') : (q.dist || []).map((d) => `${d.v}: ${d.n}`).join(' | ')]) })} /></div>
             {r.questions.map((q, i) => (
               <section key={q.id} className="rounded-[12px] border border-border p-3">
