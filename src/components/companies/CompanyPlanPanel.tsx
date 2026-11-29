@@ -129,7 +129,7 @@ export function CompanyPlanPanel({ companyId, isSystem, userCount }: { companyId
         {sub.status === 'trialing' ? (
           <div>
             <Label>Teste até</Label>
-            <Input className="mt-1.5" type="date" value={sub.trial_ends_at ? sub.trial_ends_at.slice(0, 10) : ''} onChange={(e) => set({ trial_ends_at: e.target.value ? new Date(e.target.value + 'T23:59:59').toISOString() : null })} />
+            <TrialDate value={sub.trial_ends_at} onChange={(v) => set({ trial_ends_at: v })} />
           </div>
         ) : null}
       </div>
@@ -152,5 +152,21 @@ export function CompanyPlanPanel({ companyId, isSystem, userCount }: { companyId
       <p className="text-xs text-muted-foreground">Ainda não há cobrança automática: esta tela define o plano e os limites. A integração de pagamento vai usar estes dados.</p>
       <div className="flex justify-end"><Button onClick={() => void save()} disabled={saving}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Salvar plano</Button></div>
     </div>
+  );
+}
+
+/** Data do fim do teste: guarda o dia digitado como texto (hora local) e só grava quando é uma data completa e
+ *  plausível — converter a cada tecla fazia o ano pular para 0001 e o dia mudar por causa do fuso (UTC). */
+function TrialDate({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
+  const loc = (iso: string | null) => { if (!iso) return ''; const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const [day, setDay] = useState(() => loc(value));
+  useEffect(() => { setDay((cur) => (loc(value) === cur ? cur : loc(value))); }, [value]);
+  return (
+    <Input className="mt-1.5" type="date" value={day} onChange={(e) => {
+      const v = e.target.value; setDay(v);
+      if (!v) { onChange(null); return; }
+      const y = Number(v.slice(0, 4));
+      if (/^\d{4}-\d{2}-\d{2}$/.test(v) && y >= 2020 && y <= 2100) onChange(new Date(`${v}T23:59:59`).toISOString());
+    }} />
   );
 }

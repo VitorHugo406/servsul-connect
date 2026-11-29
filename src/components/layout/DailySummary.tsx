@@ -77,9 +77,9 @@ export function DailySummary() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-lg gap-4">
+      <DialogContent className="flex max-w-lg flex-col gap-4 max-md:max-h-[88vh]">
         <div><DialogTitle className="text-lg">{hello}{first ? `, ${first}` : ''}</DialogTitle><p className="text-sm text-muted-foreground">Seu dia em um resumo.</p></div>
-        <div className="max-h-[60vh] space-y-4 overflow-y-auto">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
           {empty ? <p className="py-6 text-center text-sm text-muted-foreground">Nada pendente para hoje.</p> : null}
           <Sec icon={CircleAlert} title="Atrasados" tone="text-red-600 dark:text-red-400" n={data.late.length}>{data.late.slice(0, 8).map((c) => <Row key={c.id} c={c} right={dm(c.due_date)} />)}</Sec>
           <Sec icon={AlarmClock} title="Vencem hoje" n={data.today.length}>{data.today.slice(0, 8).map((c) => <Row key={c.id} c={c} right={hm(c.due_date)} />)}</Sec>

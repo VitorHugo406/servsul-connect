@@ -82,13 +82,13 @@ export function MeetingMinutesDialog({ kind, refId, title, open, onOpenChange }:
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!busy) onOpenChange(o); }}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="flex max-w-2xl flex-col max-md:max-h-[88vh]">
         <DialogHeader>
           <DialogTitle>Pauta e ata</DialogTitle>
           <DialogDescription>{title} · todos os participantes veem e podem editar.</DialogDescription>
         </DialogHeader>
         {!loaded ? <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div> : (
-          <div className="cx-form max-h-[62vh] overflow-auto pr-1">
+          <div className="cx-form min-h-0 flex-1 overflow-auto pr-1">
             <div><label className="cx-l" htmlFor="mm-agenda">Pauta</label><Textarea id="mm-agenda" rows={4} value={agenda} onChange={(e) => setAgenda(e.target.value)} placeholder={'1. Resultados da semana\n2. Próximos passos'} /></div>
             <div><label className="cx-l" htmlFor="mm-minutes">Ata</label><Textarea id="mm-minutes" rows={6} value={minutes} onChange={(e) => setMinutes(e.target.value)} placeholder="O que foi conversado e decidido" /></div>
             <div>

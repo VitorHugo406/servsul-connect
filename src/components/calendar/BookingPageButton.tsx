@@ -63,13 +63,13 @@ export function BookingPageButton({ className }: { className?: string }) {
     <>
       <Button variant="outline" size="sm" className={className} onClick={() => setOpen(true)}><CalendarCheck2 className="mr-1 h-3.5 w-3.5" />Link de agendamento</Button>
       <Dialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o); }}>
-        <DialogContent className="max-w-xl">
+        <DialogContent className="flex max-w-xl flex-col max-md:max-h-[88vh]">
           <DialogHeader>
             <DialogTitle>Link de agendamento</DialogTitle>
             <DialogDescription>Quem tiver o link escolhe um horário livre na sua agenda. A reunião entra no seu calendário e você recebe um aviso.</DialogDescription>
           </DialogHeader>
           {loading || !p ? <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div> : (
-            <div className="cx-form max-h-[62vh] overflow-auto pr-1">
+            <div className="cx-form min-h-0 flex-1 overflow-auto pr-1">
               <div className="flex items-center gap-3"><Switch id="bk-on" checked={p.enabled} onCheckedChange={(v) => set({ enabled: v })} /><label htmlFor="bk-on" className="text-sm font-medium">{p.enabled ? 'Link ativo' : 'Link pausado'}</label></div>
               <div className="flex items-center gap-1.5">
                 <Input readOnly value={url} aria-label="Link público" onFocus={(e) => e.currentTarget.select()} />
