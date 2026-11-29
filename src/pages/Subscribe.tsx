@@ -86,7 +86,7 @@ function ComingSoon() {
   return (
     <div className="mx-auto max-w-md py-16 text-center">
       <h1 className="text-2xl font-semibold">Assinaturas em breve</h1>
-      <p className="mt-3 text-sm text-muted-foreground">As assinaturas do ewvon ainda não têm data de lançamento. Enquanto isso, as inscrições para testar gratuitamente estão abertas até 15/12 na página inicial.</p>
+      <p className="mt-3 text-sm text-muted-foreground">As assinaturas do ewvon ainda não têm data de lançamento. Enquanto isso, sua empresa pode testar tudo grátis por 3 meses: inscreva-se na página inicial.</p>
       <a href="/" className="mt-6 inline-flex h-10 items-center rounded-full bg-foreground px-5 text-sm font-medium text-background">Voltar ao início</a>
     </div>
   );

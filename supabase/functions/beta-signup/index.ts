@@ -1,12 +1,14 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
-// Public sign-up for the free test program (page /teste-gratuito.html). Open until 15/12/2026
-// (São Paulo time). Each sign-up is delivered by "Comunicados" only to the main super admin
-// of the Admin company. No login is needed, so every field is validated and limited here.
-const DEADLINE = Date.parse('2026-12-16T03:00:00Z') // 16/12/2026 00:00 in São Paulo
+// Public sign-up for the free test program (page /teste-gratuito.html) and "Agendar demonstração"
+// requests from the landing (tipo: 'demo'). No end date (owner, 29/11/2026). Each one is delivered by
+// "Comunicados" only to the main super admin of the Admin company. No login is needed, so every field
+// is validated and limited here.
+// ewvon.com MUST be allowed: until 29/11/2026 only ewvon.vercel.app was, so the browser blocked every
+// sign-up sent from the real domain (zero sign-ups were ever recorded).
 const SYSTEM_SENDER_ID = '00000000-0000-0000-0000-0000000000c1'
 const ADMIN_COMPANY_ID = '00000000-0000-0000-0000-0000000000a1'
-const ALLOWED_ORIGINS = ['https://ewvon.vercel.app', 'http://localhost:8080', 'http://localhost:5173']
+const ALLOWED_ORIGINS = ['https://ewvon.com', 'https://www.ewvon.com', 'https://ewvon.vercel.app', 'http://localhost:8080', 'http://localhost:5173']
 const TEAM = ['1 a 10 pessoas', '11 a 30 pessoas', '31 a 100 pessoas', 'Mais de 100 pessoas']
 const FUNCS = ['Chat', 'Tarefas em quadro', 'Calendário e reuniões', 'Salas de reunião', 'War Room', 'Aniversariantes', 'Anotações', 'Atalhos do sistema', 'Painel individual', 'Feedbacks por e-mail e chat', 'App mobile']
 
@@ -29,12 +31,22 @@ const limited = (ip: string) => {
   return list.length > 5
 }
 
+// perfil do super admin principal da empresa Admin (quem recebe as inscrições no Comunicados)
+async function superAdmin(admin: any): Promise<string> {
+  const { data: supers } = await admin.from('user_roles').select('user_id').eq('role', 'super_admin')
+  const ids = (supers ?? []).map((r: any) => r.user_id)
+  const { data: target } = ids.length
+    ? await admin.from('profiles').select('id').in('user_id', ids).eq('company_id', ADMIN_COMPANY_ID).order('created_at').limit(1).maybeSingle()
+    : { data: null }
+  if (!target) throw new Error('super admin not found')
+  return target.id
+}
+
 Deno.serve(async (req) => {
   const headers = { ...cors(req.headers.get('Origin')), 'Content-Type': 'application/json' }
   const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers })
   if (req.method === 'OPTIONS') return new Response(null, { headers })
   if (req.method !== 'POST') return reply({ error: 'Método não permitido' }, 405)
-  if (Date.now() >= DEADLINE) return reply({ error: 'As inscrições foram encerradas.' }, 410)
 
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown'
   if (limited(ip)) return reply({ error: 'Muitas tentativas. Tente mais tarde.' }, 429)
@@ -45,6 +57,33 @@ Deno.serve(async (req) => {
     if (raw.length > 8000) return reply({ error: 'Dados muito grandes' }, 413)
     body = JSON.parse(raw)
   } catch { return reply({ error: 'Dados inválidos' }, 400) }
+
+  // Pedido de demonstração (formulário curto da página inicial)
+  if (body?.tipo === 'demo') {
+    if (typeof body?._hp === 'string' && body._hp) return reply({ ok: true }) // robô
+    const nome = clean(body?.nome, 120), empresa = clean(body?.empresa, 120), telefone = clean(body?.telefone, 30)
+    const email = clean(body?.email, 160).toLowerCase(), horario = clean(body?.horario, 80)
+    const equipe = TEAM.includes(body?.equipe) ? body.equipe : TEAM[0]
+    const dg = telefone.replace(/\D/g, '')
+    if (nome.length < 3) return reply({ error: 'Informe seu nome.' }, 400)
+    if (empresa.length < 2) return reply({ error: 'Informe a empresa.' }, 400)
+    if (dg.length < 10 || dg.length > 15) return reply({ error: 'Informe um WhatsApp válido, com DDD.' }, 400)
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return reply({ error: 'Confira o e-mail.' }, 400)
+    try {
+      const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+      const target = await superAdmin(admin)
+      const wa = 'https://wa.me/' + (dg.length <= 11 ? '55' + dg : dg)
+      const lines = ['*Pedido de demonstração*', '', `Nome: ${nome}`, `Empresa: ${empresa}`, `WhatsApp: ${telefone} (${wa})`,
+        email ? `E-mail: ${email}` : '', `Equipe: ${equipe}`, horario ? `Melhor horário: ${horario}` : '',
+        `Recebido em ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`].filter((l, i) => l !== '' || i === 1)
+      const { error } = await admin.from('direct_messages').insert({ sender_id: SYSTEM_SENDER_ID, receiver_id: target, content: lines.join('\n'), company_id: ADMIN_COMPANY_ID })
+      if (error) throw error
+      return reply({ ok: true })
+    } catch (error) {
+      console.error('beta-signup demo error:', error)
+      return reply({ error: 'Não foi possível enviar agora.' }, 500)
+    }
+  }
 
   const nome = clean(body?.nome, 120)
   const email = clean(body?.email, 160).toLowerCase()
@@ -76,12 +115,7 @@ Deno.serve(async (req) => {
     if (insertError?.code === '23505') return reply({ ok: true, duplicate: true }) // same e-mail already signed up
     if (insertError && !['42P01', 'PGRST205'].includes(insertError.code ?? '')) throw insertError // table not created yet: still deliver
 
-    const { data: supers } = await admin.from('user_roles').select('user_id').eq('role', 'super_admin')
-    const ids = (supers ?? []).map((r: any) => r.user_id)
-    const { data: target } = ids.length
-      ? await admin.from('profiles').select('id').in('user_id', ids).eq('company_id', ADMIN_COMPANY_ID).order('created_at').limit(1).maybeSingle()
-      : { data: null }
-    if (!target) throw new Error('super admin not found')
+    const target = { id: await superAdmin(admin) }
 
     const lines = [
       '*Nova inscrição no teste gratuito*',

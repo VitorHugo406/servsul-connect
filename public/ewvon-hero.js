@@ -20,7 +20,13 @@
     '.hero.evk .btn{background:#fff;color:#0a0a0b}.hero.evk .btn s{background:#0a0a0b}.hero.evk .btn s svg{color:#fff}' +
     '.hero.evk .btn.o{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.28)}' +
     '.hero.evk>*:not(.kv){transition:opacity 1s ease,transform 1s ease}' +
-    '.hero.evk:not(.done)>*:not(.kv){opacity:0!important;transform:translateY(24px)!important;pointer-events:none!important;animation:none!important}' +
+    '.hero.evk:not(.done)>*:not(.kv):not(.kvcta){opacity:0!important;transform:translateY(24px)!important;pointer-events:none!important;animation:none!important}' +
+    /* botões de inscrição visíveis desde o primeiro segundo, por cima da animação (somem quando o título aparece) */
+    '.kvcta{position:fixed;z-index:60;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 32px);transition:opacity .5s ease}' +
+    '.hero.evk.done>.kvcta{opacity:0!important;pointer-events:none!important}' +
+    '.kvcta a{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:999px;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap}' +
+    '.kvcta .a1{background:#fff;color:#0a0a0b}.kvcta .a2{background:rgba(0,0,0,.45);color:#fff;border:1px solid rgba(255,255,255,.4)}.kvcta a:hover{transform:translateY(-1px)}' +
+    '@media (max-width:640px){.kvcta{bottom:18px}.kvcta a{padding:10px 16px;font-size:13px}}' +
     '.hero.evk.done>*:not(.kv){opacity:1;transform:none}' +
     /* barra de navegação sempre preta */
     'nav{--bg:#09090b;--ink:#f5f5f7;--mute:#a4a4ae;--line:#26262c;--c1:#131316;--c2:#1b1b20;--w:#1a1a1f;--inv:1;--gl:rgba(8,8,10,.92);--glb:rgba(8,8,10,.96);background:rgba(8,8,10,.92)!important;color:#f5f5f7;border:1px solid #1f1f24}' +
@@ -115,6 +121,11 @@
   var bg = document.createElement('div'); bg.className = 'kv'; bg.setAttribute('aria-hidden', 'true'); bg.innerHTML = S.join('');
   var sc = bg.querySelectorAll('.kvs'), ctl = document.createElement('button'); ctl.type = 'button'; ctl.className = 'kvctl';
   bg.appendChild(ctl); hero.classList.add('evk'); hero.insertBefore(bg, hero.firstChild);
+  var cta = document.createElement('div'); cta.className = 'kvcta';
+  cta.innerHTML = '<a class="a1" href="/teste-gratuito.html" target="_top">Testar grátis por 3 meses →</a><a class="a2" href="#demo">Agendar demonstração</a>';
+  hero.appendChild(cta);
+  /* a barra é fixa só enquanto o topo da página aparece; ao rolar para baixo ela some */
+  if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { cta.style.visibility = es[0].isIntersecting ? '' : 'hidden'; }, { threshold: .25 }).observe(hero);
   ['inicio', 'chat', 'tarefas', 'dash', 'calendario'].forEach(function (n) { var i = new Image(); i.src = D + n + '.webp'; });
 
   var timers = [], cur = -1, playing = false;
