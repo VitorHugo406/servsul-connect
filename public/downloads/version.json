@@ -1,1 +1,1 @@
-{ "version": "2.2.1", "required": false, "notes": "Seleção de texto sem a barra do Google: nas mensagens aparece só o menu do ewvon (Copiar e Selecionar tudo)." }
+{ "version": "2.2.2", "required": false, "notes": "Notificações de mensagem no estilo conversa: foto da pessoa ou do grupo com o selo do ewvon, \"Nome: mensagem\" e as mensagens agrupadas por conversa." }
