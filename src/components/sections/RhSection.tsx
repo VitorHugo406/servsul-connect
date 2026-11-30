@@ -2,6 +2,7 @@
 // company admin's "Onboarding automático" switch. The Organograma uses existing tables and is always there; the other
 // tabs need migration 20261121010000 and stay hidden until it exists (useDbFeature), so nothing half-works.
 import { useEffect, useState } from 'react';
+import { Award, CalendarOff, ClipboardList, MessagesSquare, Network, Target, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCompany } from '@/contexts/CompanyContext';
@@ -29,36 +30,41 @@ export function RhSection() {
   const [onb, setOnb] = useState(false);
   useEffect(() => { try { localStorage.setItem(KEY, tab); } catch { /* storage unavailable */ } }, [tab]);
   useEffect(() => { if (onbCol && company?.id) void companyAutoOnboarding(company.id).then(setOnb); }, [onbCol, company?.id]);
-  const tabs: [Tab, string][] = pack
-    ? [['timeoff', 'Ausências'], ['surveys', 'Pesquisas'], ['oneonone', '1:1'], ['feedback', 'Reconhecimento'], ['goals', 'Metas'], ['org', 'Organograma']]
-    : [['org', 'Organograma']];
+  const all: [Tab, string, LucideIcon][] = [['timeoff', 'Ausências', CalendarOff], ['surveys', 'Pesquisas', ClipboardList], ['oneonone', 'Reuniões 1:1', MessagesSquare], ['feedback', 'Reconhecimento', Award], ['goals', 'Metas', Target], ['org', 'Organograma', Network]];
+  const tabs = pack ? all : all.filter(([k]) => k === 'org');
   const cur: Tab = tabs.some(([k]) => k === tab) ? tab : tabs[0][0];
   const toggleOnb = async (v: boolean) => {
     setOnb(v);
     try { await setCompanyAutoOnboarding(v); toast.success(v ? 'Onboarding automático ligado' : 'Onboarding automático desligado'); }
     catch { setOnb(!v); toast.error('Não foi possível alterar.'); }
   };
+  // layout of the big HR suites: a fixed module menu on the left, the page on the right
   return (
-    <div className="dk-pg">
-      <div className="dk-panel">
-        <div className="dk-bar rh-top">
-          {/* underlined tab bar (system rule: one straight company-colour bar under the selected tab) */}
-          <nav className="dk-tb rh-tb" aria-label="Áreas do RH">
-            {tabs.map(([k, l]) => <button key={k} type="button" aria-current={cur === k ? 'page' : undefined} className={cur === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+    <div className="dk-pg rh-pg">
+      <div className="rh-shell">
+        <aside className="rh-side" aria-label="Áreas do RH">
+          <div className="rh-side-h">Pessoas</div>
+          <nav>
+            {tabs.map(([k, l, Icon]) => <button key={k} type="button" aria-current={cur === k ? 'page' : undefined} className={cur === k ? 'on' : ''} onClick={() => setTab(k)}><Icon size={17} strokeWidth={1.8} />{l}</button>)}
           </nav>
           {isAdmin && onbCol ? (
-            <label className="flex items-center gap-2.5 text-sm" title="Ao cadastrar uma pessoa no Gerenciamento, um mural de integração é criado para ela">
-              <Switch checked={onb} onCheckedChange={(v) => void toggleOnb(v)} aria-label="Onboarding automático" />
-              <span><b className="font-medium">Onboarding automático</b><span className="block text-xs text-muted-foreground">Mural de integração para cada pessoa nova</span></span>
-            </label>
+            <div className="rh-side-f">
+              <div className="rh-side-h">Configurações</div>
+              <label className="rh-set" title="Ao cadastrar uma pessoa no Gerenciamento, um mural de integração é criado para ela">
+                <span><b>Onboarding automático</b><small>Mural de integração para cada pessoa nova</small></span>
+                <Switch checked={onb} onCheckedChange={(v) => void toggleOnb(v)} aria-label="Onboarding automático" />
+              </label>
+            </div>
           ) : null}
-        </div>
-        {cur === 'org' ? <OrgChartTab />
-          : cur === 'timeoff' ? <TimeOffTab isManager={isManager} />
-          : cur === 'surveys' ? <SurveysTab isManager={isManager} />
-          : cur === 'oneonone' ? <OneOnOnesTab isManager={isManager} />
-          : cur === 'feedback' ? <FeedbackTab />
-          : <GoalsTab isManager={isManager} />}
+        </aside>
+        <main className="rh-body">
+          {cur === 'org' ? <OrgChartTab />
+            : cur === 'timeoff' ? <TimeOffTab isManager={isManager} />
+            : cur === 'surveys' ? <SurveysTab isManager={isManager} />
+            : cur === 'oneonone' ? <OneOnOnesTab isManager={isManager} />
+            : cur === 'feedback' ? <FeedbackTab />
+            : <GoalsTab isManager={isManager} />}
+        </main>
       </div>
     </div>
   );

@@ -24,7 +24,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
 
 export function TimeOffTab({ isManager }: { isManager: boolean }) {
   const { profile, isAdmin } = useAuth();
-  const { byId } = usePeople();
+  const { byId, list: people } = usePeople();
   const [reqs, setReqs] = useState<Req[] | null>(null);
   const [abs, setAbs] = useState<Abs[]>([]);
   const [month, setMonth] = useState(() => { const d = new Date(); d.setDate(1); return d; });
@@ -91,6 +91,8 @@ export function TimeOffTab({ isManager }: { isManager: boolean }) {
   }, [month]);
 
   const [day, setDay] = useState(todayIso);
+  const [view, setView] = useState<'list' | 'cal'>('list');
+  const [allPeople, setAllPeople] = useState(false);
   const outOn = (d: string) => abs.filter((a) => a.start_date <= d && a.end_date >= d);
   const outDay = outOn(day);
   const openForm = () => { setKind('ferias'); setFrom(today()); setTo(today()); setNote(''); setForm(true); };
@@ -113,9 +115,51 @@ export function TimeOffTab({ isManager }: { isManager: boolean }) {
         <div className="dk-k"><span className="l">Ausências no mês</span><span className="v">{abs.length}</span></div>
       </div>
       <div className="rh-area" style={{ paddingTop: 6 }}>
-        <RhHead title="Ausências" desc="Peça férias, folga, atestado ou home office. Seu gestor responde aqui e a ausência aparece no calendário da equipe.">
+        <RhHead title="Ausências">
           <button type="button" className="dk-btn pri" onClick={openForm}><Plus size={16} />Solicitar ausência</button>
         </RhHead>
+        <nav className="dk-tb rh-sub" aria-label="Visualização">
+          <button type="button" className={view === 'list' ? 'on' : ''} aria-current={view === 'list' ? 'true' : undefined} onClick={() => setView('list')}>Pedidos</button>
+          <button type="button" className={view === 'cal' ? 'on' : ''} aria-current={view === 'cal' ? 'true' : undefined} onClick={() => setView('cal')}>Calendário da equipe</button>
+        </nav>
+        {view === 'cal' ? (() => {
+          // like the big HR suites: one row per person, one column per day, a coloured bar for each absence
+          const y = month.getFullYear(), mo = month.getMonth(), n = new Date(y, mo + 1, 0).getDate();
+          const days = Array.from({ length: n }, (_, i) => iso(new Date(y, mo, i + 1)));
+          const out = new Map<string, Abs[]>();
+          for (const a of abs) { const l = out.get(a.profile_id) || []; l.push(a); out.set(a.profile_id, l); }
+          const rows = (allPeople ? people.map((p) => ({ id: p.id, name: pname(p), avatar_url: p.avatar_url || null, sector: null as string | null })) : [])
+            .concat([...out.entries()].filter(([id]) => !allPeople || !people.some((p) => p.id === id)).map(([id, l]) => ({ id, name: l[0].name, avatar_url: l[0].avatar_url, sector: l[0].sector })))
+            .filter((r) => allPeople || out.has(r.id))
+            .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+          const col = (d: string) => days.indexOf(d < days[0] ? days[0] : d > days[n - 1] ? days[n - 1] : d);
+          return (
+            <div className="rh-tl">
+              <div className="rh-tl-bar">
+                <button type="button" className="dk-ic" aria-label="Mês anterior" onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}><ChevronLeft size={17} /></button>
+                <b>{monthName}</b>
+                <button type="button" className="dk-ic" aria-label="Próximo mês" onClick={() => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}><ChevronRight size={17} /></button>
+                <button type="button" className="rh-link" onClick={() => setMonth(() => { const d = new Date(); d.setDate(1); return d; })}>Hoje</button>
+                <span className="rh-sp" />
+                <label className="rh-chk"><input type="checkbox" checked={allPeople} onChange={(e) => setAllPeople(e.target.checked)} />Mostrar toda a equipe</label>
+                <span className="rh-tl-lg">{Object.entries(KINDS).filter(([k]) => k !== 'outro').map(([k, l]) => <span key={k}><i className={`k-${k}`} />{l}</span>)}</span>
+              </div>
+              <div className="rh-tl-grid" style={{ ['--n' as string]: n }}>
+                <div className="rh-tl-h rh-tl-name">Pessoa</div>
+                {days.map((d) => { const wd = new Date(`${d}T12:00:00`).getDay(); return <div key={d} className={'rh-tl-h' + (wd === 0 || wd === 6 ? ' we' : '') + (d === todayIso ? ' td' : '')}><small>{['D', 'S', 'T', 'Q', 'Q', 'S', 'S'][wd]}</small>{Number(d.slice(8))}</div>; })}
+                {rows.length ? rows.map((r) => (
+                  <div key={r.id} className="rh-tl-row" style={{ gridColumn: '1 / -1' }}>
+                    <div className="rh-tl-name"><Av p={{ id: r.id, name: r.name, avatar_url: r.avatar_url }} size={26} /><span>{r.name}</span></div>
+                    {days.map((d) => { const wd = new Date(`${d}T12:00:00`).getDay(); return <div key={d} className={'rh-tl-c' + (wd === 0 || wd === 6 ? ' we' : '') + (d === todayIso ? ' td' : '')} />; })}
+                    {(out.get(r.id) || []).map((a) => (
+                      <span key={a.id} className={`rh-tl-ev k-${a.kind}`} style={{ gridColumn: `${col(a.start_date) + 2} / ${col(a.end_date) + 3}` }} title={`${a.name} · ${KINDS[a.kind] || 'Ausente'} · ${fmtD(a.start_date)} a ${fmtD(a.end_date)}`}>{KINDS[a.kind] || 'Ausente'}</span>
+                    ))}
+                  </div>
+                )) : <div className="rh-tl-none" style={{ gridColumn: '1 / -1' }}>Ninguém da equipe tem ausência aprovada neste mês.</div>}
+              </div>
+            </div>
+          );
+        })() : (
         <div className="rh-grid">
           <div className="rh-col">
             {isManager && pendingTeam.length ? (
@@ -212,6 +256,7 @@ export function TimeOffTab({ isManager }: { isManager: boolean }) {
             </RhSec>
           </div>
         </div>
+        )}
       </div>
       <Dialog open={form} onOpenChange={(o) => { if (!busy) setForm(o); }}>
         <DialogContent className="max-w-md">
