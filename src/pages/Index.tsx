@@ -67,32 +67,32 @@ const sectionTitles: Record<string, { title: string; subtitle: string }> = {
   home: { title: 'Início', subtitle: 'Visão geral do ewvon' },
   'my-dashboard': { title: 'Meu Painel', subtitle: 'Métricas e estatísticas personalizadas' },
   chat: { title: 'Chat por Setores', subtitle: 'Comunicação entre equipes' },
-  announcements: { title: 'Avisos Gerais', subtitle: 'Comunicados oficiais' },
-  birthdays: { title: 'Aniversariantes', subtitle: 'Mural de celebrações' },
-  management: { title: 'Gerenciamento', subtitle: 'Administração do sistema' },
+  announcements: { title: 'Avisos', subtitle: 'O que a empresa precisa que todos leiam' },
+  birthdays: { title: 'Aniversariantes', subtitle: 'Quem faz aniversário neste mês' },
+  management: { title: 'Gerenciamento', subtitle: 'Cadastro, acesso e permissões de cada colaborador' },
   shortcuts: { title: 'Atalhos do Sistema', subtitle: 'Links personalizados do cabeçalho do PC' },
   'data-management': { title: 'Exclusão de Dados', subtitle: 'Gerenciamento de dados do sistema' },
-  sectors: { title: 'Gestão de Setores', subtitle: 'Departamentos da empresa' },
-  tasks: { title: 'Gestão de Tarefas', subtitle: 'Quadro de atividades' },
-  'people-management': { title: 'Gestão de Pessoas', subtitle: 'Equipe e relatórios' },
+  sectors: { title: 'Setores', subtitle: 'Departamentos, responsáveis e quem faz parte de cada um' },
+  tasks: { title: 'Tarefas', subtitle: 'Murais de trabalho da equipe' },
+  'people-management': { title: 'Gestão de pessoas', subtitle: 'Equipes, números e alertas' },
   calendar: { title: 'Calendário', subtitle: 'Reuniões, lembretes e prazos' },
   'system-logs': { title: 'Logs do Sistema', subtitle: 'Auditoria e relatórios' },
   storage: { title: 'Armazenamento', subtitle: 'Monitoramento do banco de dados' },
   'event-history': { title: 'Eventos Mensais', subtitle: 'Histórico de campanhas' },
   documentation: { title: 'Documentação', subtitle: 'Documentação técnica do sistema' },
-  'war-room': { title: 'War Room', subtitle: 'Gestão de incidentes críticos' },
-  'meeting-rooms': { title: 'Sala de Reunião', subtitle: 'Agendamento e disponibilidade de salas' },
+  'war-room': { title: 'War Room', subtitle: 'Incidentes críticos em andamento e o histórico' },
+  'meeting-rooms': { title: 'Salas de reunião', subtitle: 'Disponibilidade e reservas' },
   'api-management': { title: 'API de Integração', subtitle: 'Gerenciamento de integrações externas' },
-  evaluations: { title: 'Avaliações', subtitle: 'Avaliação de desempenho e feedback' },
-  notes: { title: 'Anotações', subtitle: 'Suas notas pessoais e compartilhadas' },
+  evaluations: { title: 'Avaliações', subtitle: 'Experiência e desenvolvimento da equipe' },
+  notes: { title: 'Anotações', subtitle: 'Suas notas e as compartilhadas com você' },
   rh: { title: 'RH', subtitle: 'Ausências, pesquisas, 1:1, reconhecimento, metas e organograma' },
-  wiki: { title: 'Base de conhecimento', subtitle: 'Procedimentos e políticas da empresa' },
-  signatures: { title: 'Visuais de assinatura', subtitle: 'Modelos de assinatura de e-mail da empresa' },
+  wiki: { title: 'Base de conhecimento', subtitle: 'Procedimentos e respostas da empresa' },
+  signatures: { title: 'Assinaturas de e-mail', subtitle: 'Modelos que a equipe usa nos e-mails' },
   companies: { title: 'Empresas', subtitle: 'Gestão de tenants do sistema' },
   'system-broadcasts': { title: 'Comunicados Globais', subtitle: 'Avisos para todas as empresas' },
-  billing: { title: 'Pagamentos', subtitle: 'Plano, cobranças e extras da empresa' },
+  billing: { title: 'Pagamentos', subtitle: 'Plano, cobranças e recibos' },
   'dashboard-3d': { title: 'Dash', subtitle: 'Exclusivo do plano Empresarial' },
-  integrations: { title: 'Integrações', subtitle: 'Slack, Teams e WhatsApp' },
+  integrations: { title: 'Integrações', subtitle: 'Sistemas conectados ao ewvon' },
 };
 
 const sectionPaths: Record<string, string> = {
@@ -308,6 +308,9 @@ const Index = () => {
   // An open task board keeps its own presentation (no professional flattening or page padding).
   const boardOpen = activeSection === 'tasks' && /^\/tarefas\/.+/.test(location.pathname);
   const currentSection = sectionTitles[activeSection] || sectionTitles.home; const isHomePage = activeSection === 'home';
+  // desktop page title (owner 01/12/2026, "tirar a cara de IA"): every tab except Início, Chat and the ones that already
+  // have their own title gets one plain title + one plain line, so each screen has a clear starting point
+  const showPgHead = !['home', 'chat', 'calendar', 'rh', 'shortcuts', 'dashboard-3d'].includes(activeSection) && !boardOpen && !!sectionTitles[activeSection];
   if (isMobile) {
     // Phones get the Ewwon mobile app (src/components/ewwon); desktop keeps the full workspace below.
     return <><WarRoomAlarmOverlay isAlarming={isAlarming} pendingWarRoomId={pendingWarRoomId} onOpenWarRoom={handleOpenWarRoom} /><OfflineIndicator /><VideoCallHost /><Suspense fallback={<EwwonLoader />}><EwwonApp /></Suspense><BirthdayCelebrationModal isOpen={showCelebration} onClose={closeCelebration} userName={userName} /><BoardJoinDialog token={joinToken} onClose={handleCloseJoinDialog} onNavigateToTasks={handleNavigateToTasks} /></>;
@@ -316,6 +319,6 @@ const Index = () => {
   if (activeSection === 'dashboard-3d' && !sectionLock('dashboard-3d', companyPlan, isSuperAdminUser) && (isAdmin || canAccess('can_access_dash'))) {
     return <><ModeTransitionHost /><FocusModeController /><Dashboard3DSection onExit={() => handleSectionChange('home')} /></>;
   }
-  return <><ModeTransitionHost /><FocusModeController /><div className="flex h-screen overflow-hidden bg-background"><WarRoomAlarmOverlay isAlarming={isAlarming} pendingWarRoomId={pendingWarRoomId} onOpenWarRoom={handleOpenWarRoom} /><OfflineIndicator /><VideoCallHost /><FocusTabSwitcher activeSection={activeSection} onSectionChange={handleSectionChange} /><Sidebar activeSection={activeSection} onSectionChange={handleSectionChange} /><div className="flex flex-1 flex-col overflow-hidden"><Header title={currentSection.title} subtitle={currentSection.subtitle} activeSection={activeSection} searchQuery={globalSearch} onSearchChange={setGlobalSearch} onNavigateToSection={handleSectionChange} /><main data-section={activeSection} className={`ewvon-main min-w-0 flex-1 overflow-auto bg-card ${['chat', 'calendar', 'tasks', 'war-room'].includes(activeSection) ? '' : 'clean-section'} ${['home', 'chat'].includes(activeSection) || boardOpen ? '' : 'pro-section'}`}><SectionBoundary resetKey={activeSection}><Suspense fallback={bootPending() ? <BootHold /> : <div className="ewvon-section-loading flex h-full min-h-[60vh] items-center justify-center text-foreground" role="status" aria-label="Carregando seção"><EwwonLogo size={76} /></div>}>{renderSection()}</Suspense></SectionBoundary></main></div><InstallPrompt /><ChatbotWidget isHomePage={isHomePage} />{isHomePage && <GlobalBroadcastOrb />}<BirthdayCelebrationModal isOpen={showCelebration} onClose={closeCelebration} userName={userName} /><BoardJoinDialog token={joinToken} onClose={handleCloseJoinDialog} onNavigateToTasks={handleNavigateToTasks} /><FloatingNoteWindow /><DailySummary />{tourOn && !isMobile && <DesktopTour onNavigate={handleSectionChange} onEnd={() => { setTourOn(false); handleSectionChange('home'); }} />}</div></>;
+  return <><ModeTransitionHost /><FocusModeController /><div className="flex h-screen overflow-hidden bg-background"><WarRoomAlarmOverlay isAlarming={isAlarming} pendingWarRoomId={pendingWarRoomId} onOpenWarRoom={handleOpenWarRoom} /><OfflineIndicator /><VideoCallHost /><FocusTabSwitcher activeSection={activeSection} onSectionChange={handleSectionChange} /><Sidebar activeSection={activeSection} onSectionChange={handleSectionChange} /><div className="flex flex-1 flex-col overflow-hidden"><Header title={currentSection.title} subtitle={currentSection.subtitle} activeSection={activeSection} searchQuery={globalSearch} onSearchChange={setGlobalSearch} onNavigateToSection={handleSectionChange} /><main data-section={activeSection} className={`ewvon-main min-w-0 flex-1 overflow-auto bg-card${showPgHead ? ' has-pg-head' : ''} ${['chat', 'calendar', 'tasks', 'war-room'].includes(activeSection) ? '' : 'clean-section'} ${['home', 'chat'].includes(activeSection) || boardOpen ? '' : 'pro-section'}`}>{showPgHead ? <header className="pg-head"><h1>{currentSection.title}</h1><p>{currentSection.subtitle}</p></header> : null}<SectionBoundary resetKey={activeSection}><Suspense fallback={bootPending() ? <BootHold /> : <div className="ewvon-section-loading flex h-full min-h-[60vh] items-center justify-center text-foreground" role="status" aria-label="Carregando seção"><EwwonLogo size={76} /></div>}>{renderSection()}</Suspense></SectionBoundary></main></div><InstallPrompt /><ChatbotWidget isHomePage={isHomePage} />{isHomePage && <GlobalBroadcastOrb />}<BirthdayCelebrationModal isOpen={showCelebration} onClose={closeCelebration} userName={userName} /><BoardJoinDialog token={joinToken} onClose={handleCloseJoinDialog} onNavigateToTasks={handleNavigateToTasks} /><FloatingNoteWindow /><DailySummary />{tourOn && !isMobile && <DesktopTour onNavigate={handleSectionChange} onEnd={() => { setTourOn(false); handleSectionChange('home'); }} />}</div></>;
 };
 export default Index;

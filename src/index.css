@@ -1136,7 +1136,7 @@ body:has(.ewvon-profile-drawer) [data-state="open"].fixed.inset-0.z-50 {
   --pro-radius-sm: 8px;
   --pro-border: hsl(var(--border));
 }
-.pro-section > :first-child { padding: 24px 28px !important; }
+.pro-section > :first-child:not(.pg-head), .pro-section > .pg-head + * { padding: 24px 28px !important; }
 .pro-section :is([data-ui="card"], .ewvon-glass-panel, .ewvon-glass-card) {
   border: 1px solid var(--pro-border) !important;
   border-radius: var(--pro-radius) !important;
