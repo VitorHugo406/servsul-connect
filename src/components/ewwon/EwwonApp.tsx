@@ -961,7 +961,7 @@ export default function EwwonApp() {
     if (!r || !l) return;
     const d = boot.dashboard;
     r.style.transition = l.style.transition = 'none';
-    r.style.strokeDashoffset = '251'; l.style.strokeDashoffset = '200';
+    r.style.strokeDashoffset = '251'; l.style.strokeDashoffset = '1000';
     void r.getBoundingClientRect();
     r.style.transition = 'stroke-dashoffset 1.3s cubic-bezier(.22,.9,.3,1)';
     l.style.transition = 'stroke-dashoffset 1.6s ease';
@@ -1131,7 +1131,7 @@ export default function EwwonApp() {
               </div>
               <div className="g2 ewx-sq">
                 <div className="card" id="actcard"><h3>Atividade</h3><div className="big"><span id="n12"><Count to={dash.actions} k={anim} /></span></div><small className="ewx-sq-sub">{dash.actions === 1 ? 'mensagem enviada' : 'mensagens enviadas'}</small>
-                  <svg viewBox="0 0 120 56" className="ewx-sq-line"><path ref={lineRef} id="ln" d={linePath} fill="none" stroke="var(--ac)" strokeWidth="3" strokeLinecap="round" strokeDasharray="200" strokeDashoffset="200" /></svg>
+                  <svg viewBox="0 0 120 56" preserveAspectRatio="none" className="ewx-sq-line"><path ref={lineRef} id="ln" d={linePath} fill="none" vectorEffect="non-scaling-stroke" stroke="var(--ac)" strokeWidth="3" strokeLinecap="round" strokeDasharray="1000" strokeDashoffset="1000" /></svg>
                   <div className="days"><span>7 dias</span><span>hoje</span></div></div>
                 <div className="card" id="meetcard"><h3>Próxima reunião</h3><div className="big" id="nmt">{dash.nextMeeting ? dash.nextMeeting.time.slice(-5) : '—'}</div>
                   <small className="ewx-sq-sub" id="nmr">{dash.nextMeeting ? (dash.nextMeeting.time.length > 5 ? dash.nextMeeting.time.slice(0, 5) + ' · ' : 'Hoje · ') + dash.nextMeeting.room : 'Sem reuniões marcadas'}</small>
