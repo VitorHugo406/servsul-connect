@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { createSignedStorageUrl, getStorageTarget } from '@/lib/storageUrls';
 import { supabase } from '@/integrations/supabase/client';
+import { inNativeApp, nativeDownloadUrl, nativeSaveBlob, signedDownloadUrl } from '@/lib/nativeFiles';
 
 const CACHE = 'ewwon-media-v1';
 const keyOf = (bucket: string, path: string) => `https://media.ewwon.local/${bucket}/${path}`;
@@ -85,7 +86,27 @@ export function useCachedMedia(url: string | null | undefined, enabled = true): 
 }
 
 /** Opens a file (downloading and caching it on first use). */
+// Android app: a blob: link must never reach the WebView's download handler (it crashed APK ≤ 2.2.2). The server copy
+// goes out as a signed https download; a copy that only exists in this device's cache goes to the native saveFile
+// bridge (APK 2.2.3+), or a friendly notice on older apps.
+async function nativeHandOff(url: string, name: string): Promise<boolean> {
+  const target = getStorageTarget(url);
+  if (target) {
+    const signed = await signedDownloadUrl(target.bucket, target.path, name);
+    if (signed) { nativeDownloadUrl(signed); return true; }
+  } else if (/^https?:/.test(url)) { nativeDownloadUrl(url); return true; }
+  const local = await loadMedia(url);
+  if (!local) return false;
+  try {
+    const blob = await (await fetch(local)).blob();
+    if (await nativeSaveBlob(blob, name)) return true;
+  } catch { /* fall through */ }
+  window.dispatchEvent(new CustomEvent('ew:toast', { detail: 'Atualize o app para salvar este arquivo no aparelho' }));
+  return true;
+}
+
 export async function openMedia(url: string, name: string): Promise<boolean> {
+  if (inNativeApp()) return nativeHandOff(url, name);
   const u = await loadMedia(url);
   if (!u) return false;
   const a = document.createElement('a');
@@ -101,6 +122,7 @@ export async function openMedia(url: string, name: string): Promise<boolean> {
 
 /** Saves the media to the device's downloads ("Salvar no aparelho"). */
 export async function saveMedia(url: string, name: string): Promise<boolean> {
+  if (inNativeApp()) return nativeHandOff(url, name);
   const u = await loadMedia(url);
   if (!u) return false;
   const a = document.createElement('a');

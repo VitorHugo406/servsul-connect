@@ -4,6 +4,7 @@ import "./lib/appMode";
 import "./lib/demo/bootDemo";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
+import { installNativeDownloadGuard } from "./lib/nativeFiles";
 import "./index.css";
 import "./brand-bootstrap.css";
 import "./warroom-fixes.css";
@@ -46,5 +47,6 @@ const registerServiceWorker = async () => {
 function roundFavicon(){const link=document.querySelector("link[rel~='icon']") as HTMLLinkElement;if(!link)return;const img=new Image();img.crossOrigin='anonymous';img.onload=()=>{try{const s=32,r=8,canvas=document.createElement('canvas');canvas.width=s;canvas.height=s;const ctx=canvas.getContext('2d');if(!ctx)return;ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(s-r,0);ctx.quadraticCurveTo(s,0,s,r);ctx.lineTo(s,s-r);ctx.quadraticCurveTo(s,s,s-r,s);ctx.lineTo(r,s);ctx.quadraticCurveTo(0,s,0,s-r);ctx.lineTo(0,r);ctx.quadraticCurveTo(0,0,r,0);ctx.closePath();ctx.clip();ctx.drawImage(img,0,0,s,s);link.href=canvas.toDataURL('image/png');}catch{}};img.src=link.href;}
 roundFavicon();
 const root = document.getElementById('root');
+installNativeDownloadGuard();   // Android app: blob:/data: downloads crashed the app (APK <= 2.2.2)
 if (root) createRoot(root).render(<App />);
 if(document.readyState==='complete')void registerServiceWorker();else window.addEventListener('load',()=>void registerServiceWorker(),{once:true});

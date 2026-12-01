@@ -129,13 +129,17 @@ public class MainActivity extends Activity {
                 });
             }
         });
+        // DownloadManager only takes http(s). A blob:/data: URL (in-memory file) used to fall through to ACTION_VIEW,
+        // which no app handles -> uncaught ActivityNotFoundException -> the app closed (monthly report PDF, 2.2.2).
+        // The site now sends those through saveFile(); here they are ignored and nothing can crash anymore.
         web.setDownloadListener((url, ua, cd, mime, len) -> {
+            if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) return;
             try {
                 DownloadManager.Request q = new DownloadManager.Request(Uri.parse(url));
                 String name = URLUtil.guessFileName(url, cd, mime);
                 q.setMimeType(mime).setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED).setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
                 ((DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE)).enqueue(q);
-            } catch (Exception e) { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); }
+            } catch (Exception e) { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { } }
         });
 
         devHook(getIntent());
@@ -302,6 +306,28 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String getInsets() { return insTop + "," + insBottom; }
         private SharedPreferences p() { return getSharedPreferences("ewvon", MODE_PRIVATE); }
         @JavascriptInterface public boolean isNative() { return true; }
+        /** Saves an in-memory file (base64) in Downloads and opens it (APK 2.2.3). Never throws to the page. */
+        @JavascriptInterface public void saveFile(String name, String mime, String b64) {
+            runOnUiThread(() -> {
+                try {
+                    byte[] data = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+                    String safe = (name == null || name.trim().isEmpty() ? "arquivo" : name).replaceAll("[\\/:*?\"<>|]", "_");
+                    String type = mime == null || mime.isEmpty() ? "application/octet-stream" : mime;
+                    if (Build.VERSION.SDK_INT < 29) { android.widget.Toast.makeText(MainActivity.this, "Não foi possível salvar neste Android", android.widget.Toast.LENGTH_LONG).show(); return; }
+                    android.content.ContentValues v = new android.content.ContentValues();
+                    v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safe);
+                    v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, type);
+                    v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                    Uri out = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    if (out == null) throw new Exception("no uri");
+                    try (java.io.OutputStream os = getContentResolver().openOutputStream(out)) { if (os == null) throw new Exception("no stream"); os.write(data); }
+                    android.widget.Toast.makeText(MainActivity.this, "Salvo em Downloads: " + safe, android.widget.Toast.LENGTH_SHORT).show();
+                    try { startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(out, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) { }
+                } catch (Exception e) {
+                    android.widget.Toast.makeText(MainActivity.this, "Não foi possível salvar o arquivo", android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+        }
         @JavascriptInterface public String getDevice() { return p().getString("secret", ""); }
         @JavascriptInterface public void setBirthday(String mmdd) { Icons.setBirthday(getApplicationContext(), mmdd); }
         @JavascriptInterface public void setBirthdayInfo(String mmdd, String firstName) { Icons.setBirthday(getApplicationContext(), mmdd, firstName); }

@@ -1,1 +1,1 @@
-{ "version": "2.2.2", "required": false, "notes": "Notificações de mensagem no estilo conversa: foto da pessoa ou do grupo com o selo do ewvon, \"Nome: mensagem\" e as mensagens agrupadas por conversa." }
+{ "version": "2.2.3", "required": false, "notes": "Correção: abrir ou salvar arquivos (como o relatório mensal em PDF) não fecha mais o app; os arquivos vão para Downloads." }
