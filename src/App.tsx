@@ -14,7 +14,7 @@ import { Suspense, useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CompanyProvider } from "@/contexts/CompanyContext";
 import { DemoTimer } from "@/components/demo/DemoTimer";
-import { EwwonLoader } from "@/components/common/EwwonLoader";
+import { EwwonLoader, BootCurtain } from "@/components/common/EwwonLoader";
 import { FloatingNoteProvider } from "@/contexts/FloatingNoteContext";
 import { supabase } from "@/integrations/supabase/client";
 import { applyBrand, getCachedBrand } from "@/lib/branding";
@@ -117,5 +117,5 @@ function AppRoutes() {
 }
 function E2EBoot() { const { profile } = useAuth(); useEffect(() => { if (profile?.id) initE2E(profile.id); }, [profile?.id]); return null; }
 function AppShell() { return <><DemoTimer /><AuthProvider><CompanyProvider><FloatingNoteProvider><AppRoutes /></FloatingNoteProvider></CompanyProvider></AuthProvider></>; }
-const App = () => (<QueryClientProvider client={queryClient}><TooltipProvider><Toaster /><Sonner /><AppDialogHost /><BrowserRouter><AppShell /></BrowserRouter><OfflineScreen /></TooltipProvider></QueryClientProvider>);
+const App = () => (<QueryClientProvider client={queryClient}><TooltipProvider><Toaster /><Sonner /><AppDialogHost /><BrowserRouter><AppShell /></BrowserRouter><BootCurtain /><OfflineScreen /></TooltipProvider></QueryClientProvider>);
 export default App;

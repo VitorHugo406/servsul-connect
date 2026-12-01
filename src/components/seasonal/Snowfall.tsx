@@ -29,6 +29,30 @@ export function Snowfall({ kind = 'snow', count = 50, subtle = false, colors = [
       star,
     };
   }), [kind, count, subtle, colors]);
+  // Snow is drawn as 3 tiled layers of dots that only slide (3 compositor layers instead of dozens of animated
+  // flakes with shadows — the per-flake version stuttered on phones, owner 01/12/2026)
+  const field = useMemo(() => {
+    if (kind !== 'snow') return null;
+    // seeded: every loader instance draws the SAME snow, so a loader replacing another (boot curtain) never jumps
+    let seed = subtle ? 7 : 3;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const r = (a: number, b: number) => a + rnd() * (b - a);
+    return [
+      { tile: 260, n: subtle ? 3 : 9, rad: subtle ? [1, 1.6] : [1.2, 2.2], dur: subtle ? 26 : 13, op: 0.55 },
+      { tile: 340, n: subtle ? 2 : 7, rad: subtle ? [1.6, 2.2] : [2, 3.2], dur: subtle ? 20 : 9, op: 0.8 },
+      { tile: 420, n: subtle ? 1 : 5, rad: subtle ? [2, 2.6] : [3, 4.4], dur: subtle ? 16 : 6.5, op: 1 },
+    ].map((l) => ({
+      ...l,
+      bg: Array.from({ length: l.n }, () => { const rr = r(l.rad[0], l.rad[1]); return `radial-gradient(circle at ${r(0, l.tile).toFixed(0)}px ${r(0, l.tile).toFixed(0)}px, var(--snw-dot) 0 ${rr.toFixed(1)}px, transparent ${(rr + 1).toFixed(1)}px)`; }).join(','),
+    }));
+  }, [kind, subtle]);
+  if (field) {
+    return (
+      <div className={'snw snw-field' + (subtle ? ' snw-subtle' : '') + (className ? ' ' + className : '')} aria-hidden="true">
+        {field.map((l, i) => <i key={i} style={{ backgroundImage: l.bg, backgroundSize: `${l.tile}px ${l.tile}px`, top: -l.tile, opacity: l.op, animationDuration: `${l.dur}s`, ['--tile' as string]: `${l.tile}px` }} />)}
+      </div>
+    );
+  }
   return (
     <div className={`snw snw-${kind}` + (subtle ? ' snw-subtle' : '') + (className ? ' ' + className : '')} aria-hidden="true">
       {items.map((p, i) => {

@@ -6,7 +6,13 @@
   position: absolute; top: -30px; display: block; font-style: normal; line-height: 1; color: var(--c, #fff);
   animation-name: snw-fall; animation-timing-function: linear; animation-iteration-count: infinite; will-change: transform;
 }
-/* snow */
+/* snow: tiled dot layers sliding down (Snowfall `field`) */
+.snw-field { --snw-dot: #fff; }
+.snw-field i { left: 0; right: 0; bottom: 0; background-repeat: repeat; animation: snw-slide linear infinite; animation-delay: calc(0s - var(--ewl-t, 0s)); }
+.snw-field.snw-subtle { --snw-dot: hsl(var(--foreground) / .3); }
+html.dark .snw-field.snw-subtle, .ew .snw-field.snw-subtle { --snw-dot: rgba(255, 255, 255, .7); }
+@keyframes snw-slide { 0% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(14px, calc(var(--tile) / 2), 0); } 100% { transform: translate3d(0, var(--tile), 0); } }
+/* snow (legacy per-flake) */
 .snw-snow i { border-radius: 50%; background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, .55); }
 .snw-snow i.snw-star { background: none; box-shadow: none; text-shadow: 0 0 8px rgba(255, 255, 255, .6); }
 .snw-subtle.snw-snow i { box-shadow: none; background: hsl(var(--foreground) / .35); }

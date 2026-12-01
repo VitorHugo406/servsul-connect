@@ -60,3 +60,6 @@
 .ewl-season .ewl-bar { background: rgba(255, 255, 255, .14); }
 .ewl-season .ewl-bar i { width: 55%; background: var(--ewl-barc, currentColor); }
 @media (prefers-reduced-motion: reduce) { .ewl-acc { animation: none; opacity: 1; } .ewl-ground { animation: none !important; transform: none !important; } }
+/* Boot curtain (BootCurtain): the opening stays on top until it has finished and the app is ready, then fades out */
+.ewl-curtain { position: fixed; inset: 0; z-index: 10050; opacity: 1; transition: opacity .38s ease; }
+.ewl-curtain.out { opacity: 0; pointer-events: none; }

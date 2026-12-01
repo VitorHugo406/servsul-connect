@@ -1,7 +1,7 @@
 // Ewwon loading animation: the logo outline is drawn stroke by stroke, then the
 // shape fills in and gently breathes while the app loads. Replaces every old
 // spinner/loading screen (mobile and desktop).
-import { useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { seasonTheme, birthdayInfo, type Accessory } from '@/lib/season';
 import { Snowfall } from '@/components/seasonal/Snowfall';
 import './ewwon-loader.css';
@@ -14,6 +14,29 @@ const elapsed = () => {
   if (firstShownAt === null || now - firstShownAt > 20000) firstShownAt = now;
   return (now - firstShownAt) / 1000;
 };
+
+// ---- Boot curtain (owner 01/12/2026: "the opening must FINISH before the app opens; if the app is not ready yet the
+// animation keeps going"). Every full-screen loader registers here. While the app boots, ONE loader (BootCurtain,
+// mounted at the App root) stays on top with the shared clock until (a) no other full-screen loader is mounted
+// (= the app is ready) AND (b) the opening has played for MIN seconds; then it fades out. Loaders underneath render
+// an empty screen (no duplicated animation). Only for people who are signed in or inside the installed app — a
+// visitor on the landing page is never delayed.
+let active = 0;
+let bootDone = false;
+let curtainOn = false;
+const subs = new Set<() => void>();
+const emit = () => subs.forEach((f) => f());
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+const curtainSnap = () => curtainOn;
+const sinceFirst = () => (firstShownAt === null ? 0 : (performance.now() - firstShownAt) / 1000);
+function bootWanted(): boolean {
+  try {
+    if ((window as unknown as { EwvonNative?: unknown }).EwvonNative || window.matchMedia?.('(display-mode: standalone)').matches) return true;
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i) || ''; if (k.startsWith('sb-') && k.endsWith('-auth-token')) return true; }
+  } catch { /* ignore */ }
+  return false;
+}
+const bootAllowed = typeof window !== 'undefined' && bootWanted();
 
 // Traced from public/ewwon/img/icon-512.png (viewBox 263x202).
 const LOGO_PATHS = ['M262 85 L253 76 L253 75 L251 74 L143 74 L142 75 L138 75 L137 76 L132 77 L119 84 L70 132 L69 132 L45 156 L44 156 L41 159 L41 161 L69 192 L80 198 L82 198 L86 200 L91 200 L92 201 L167 201 L168 200 L173 200 L174 199 L180 198 L190 193 L198 186 L199 186 L240 145 L230 150 L228 150 L221 153 L218 153 L217 154 L212 154 L211 155 L109 155 L108 153 L135 127 L142 123 L144 123 L148 121 L154 121 L155 120 L218 120 L219 119 L225 118 L234 113 L242 105 L243 105 L262 86Z', 'M235 57 L206 26 L206 25 L190 9 L187 8 L185 6 L183 6 L178 3 L176 3 L172 1 L168 1 L167 0 L121 0 L120 1 L116 1 L115 2 L109 3 L97 9 L93 12 L70 35 L69 35 L28 75 L27 75 L9 93 L8 93 L3 98 L1 102 L1 104 L0 105 L0 115 L3 122 L22 141 L23 141 L102 64 L103 64 L110 57 L116 53 L126 49 L130 49 L131 48 L208 48 L209 49 L214 49 L215 50 L223 51Z'];
@@ -35,13 +58,20 @@ export function EwvonWordmark({ height = 30, animate = true, t = 0, className }:
   );
 }
 
-export function EwwonLoader({ message, inline = false }: { message?: string; inline?: boolean }) {
+export function EwwonLoader({ message, inline = false, curtain = false }: { message?: string; inline?: boolean; curtain?: boolean }) {
   // read the shared clock ONCE per mounted loader: re-renders must not move the animation (it used to jump ahead on
   // every re-render while the app was booting, which looked like a stutter/restart)
   const [t] = useState(() => (inline ? 0 : elapsed()));
+  const under = useSyncExternalStore(subscribe, curtainSnap, curtainSnap) && !curtain && !inline;
+  useEffect(() => {
+    if (inline || curtain) return;
+    active++; emit();
+    return () => { active--; emit(); };
+  }, [inline, curtain]);
   // Seasonal opening (same dates as the launcher icon, src/lib/season.ts): themed sky, particles, an accessory that
   // drops straight onto the logo, a greeting and a themed bar — only on the full-screen loader
   const [th] = useState(() => (inline ? null : seasonTheme()));
+  if (under) return <div className="ewl-screen" style={th ? { background: th.bg } : undefined} aria-hidden="true" />;
   return (
     <div className={'ewl-screen' + (inline ? ' inline' : '') + (th ? ` ewl-season ewl-s-${th.id}` : '')} role="status" aria-live="polite" aria-label={message || 'Carregando'}
       style={{ ['--ewl-t' as string]: `${t}s`, ...(th ? { background: th.bg, ['--ewl-glow' as string]: th.glow, ['--ewl-barc' as string]: th.bar } : {}) }}>
@@ -108,6 +138,39 @@ function Garland({ colors }: { colors: string[] }) {
       })}
     </svg>
   );
+}
+
+/** Mounted once at the App root: keeps the opening on top until it has finished AND the app is ready. */
+export function BootCurtain() {
+  const [, force] = useState(0);
+  const [fade, setFade] = useState(false);
+  useEffect(() => {
+    if (!bootAllowed) { bootDone = true; return; }
+    let timer = 0;
+    const check = () => {
+      window.clearTimeout(timer);
+      if (bootDone) return;
+      if (!curtainOn && active > 0) { curtainOn = true; emit(); force((n) => n + 1); }
+      if (!curtainOn) return;
+      const min = seasonTheme() ? 3.6 : 2.6;      // the drawing + wordmark (+ seasonal accessory/greeting) has played
+      const left = min - sinceFirst();
+      if (active === 0 && left <= 0) {
+        // the app must stay ready for a moment (one loader often replaces another: auth → company → data)
+        timer = window.setTimeout(() => {
+          if (active > 0) return;
+          setFade(true);
+          timer = window.setTimeout(() => { bootDone = true; curtainOn = false; emit(); force((n) => n + 1); }, 380);
+        }, 220);
+      } else timer = window.setTimeout(check, Math.max(60, left * 1000));
+    };
+    const off = subscribe(check);
+    check();
+    // nothing loading at start (e.g. a public page): never show the curtain later on
+    const idle = window.setTimeout(() => { if (!curtainOn) bootDone = true; }, 1500);
+    return () => { off(); window.clearTimeout(timer); window.clearTimeout(idle); };
+  }, []);
+  if (!curtainOn || bootDone) return null;
+  return <div className={'ewl-curtain' + (fade ? ' out' : '')}><EwwonLoader curtain /></div>;
 }
 
 export default EwwonLoader;
