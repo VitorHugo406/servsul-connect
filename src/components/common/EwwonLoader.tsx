@@ -2,7 +2,7 @@
 // shape fills in and gently breathes while the app loads. Replaces every old
 // spinner/loading screen (mobile and desktop).
 import { useState } from 'react';
-import { currentSeason } from '@/lib/season';
+import { seasonTheme, birthdayInfo, type Accessory } from '@/lib/season';
 import { Snowfall } from '@/components/seasonal/Snowfall';
 import './ewwon-loader.css';
 
@@ -39,33 +39,73 @@ export function EwwonLoader({ message, inline = false }: { message?: string; inl
   // read the shared clock ONCE per mounted loader: re-renders must not move the animation (it used to jump ahead on
   // every re-render while the app was booting, which looked like a stutter/restart)
   const [t] = useState(() => (inline ? 0 : elapsed()));
-  // Christmas (same dates as the launcher icon, src/lib/season.ts): night sky, falling snow, a Santa hat that drops on
-  // the logo, snow piling up at the bottom and a candy-cane bar — only on the full-screen loader
-  const [xmas] = useState(() => !inline && currentSeason() === 'natal');
+  // Seasonal opening (same dates as the launcher icon, src/lib/season.ts): themed sky, particles, an accessory that
+  // drops straight onto the logo, a greeting and a themed bar — only on the full-screen loader
+  const [th] = useState(() => (inline ? null : seasonTheme()));
   return (
-    <div className={'ewl-screen' + (inline ? ' inline' : '') + (xmas ? ' ewl-xmas' : '')} role="status" aria-live="polite" aria-label={message || 'Carregando'}
-      style={{ ['--ewl-t' as string]: `${t}s` }}>
-      {xmas ? <><Snowfall count={70} /><span className="ewl-ground" aria-hidden="true" /></> : null}
+    <div className={'ewl-screen' + (inline ? ' inline' : '') + (th ? ` ewl-season ewl-s-${th.id}` : '')} role="status" aria-live="polite" aria-label={message || 'Carregando'}
+      style={{ ['--ewl-t' as string]: `${t}s`, ...(th ? { background: th.bg, ['--ewl-glow' as string]: th.glow, ['--ewl-barc' as string]: th.bar } : {}) }}>
+      {th ? <>
+        {th.loader.map((p, i) => <Snowfall key={i} kind={p.kind} count={p.count} colors={p.kind === 'embers' ? (th.id === 'halloween' ? ['#c084fc', '#ff8c1a'] : ['#ffb347', '#ff8c1a', '#ffd27a']) : th.colors} />)}
+        {th.ground ? <span className={`ewl-ground g-${th.ground}`} aria-hidden="true" /> : null}
+        {th.garland ? <Garland colors={th.colors} /> : null}
+      </> : null}
       <div className="ewl-stage">
         <EwwonLogo size={inline ? 64 : 104} t={t} />
-        {xmas ? <SantaHat /> : null}
+        {th?.acc ? <LogoAccessory kind={th.acc} /> : null}
         <span className="ewl-glow" />
       </div>
       <EwvonWordmark t={t} />
-      {message ? <p className="ewl-msg">{message}</p> : xmas ? <p className="ewl-msg ewl-greet">Boas festas!</p> : null}
+      {message ? <p className="ewl-msg">{message}</p> : th ? <p className="ewl-msg ewl-greet">{th.greet(birthdayInfo()?.name)}</p> : null}
       <div className="ewl-bar"><i /></div>
     </div>
   );
 }
 
-// Santa hat placed on the upper-right tip of the logo (drops in after the logo is drawn).
-function SantaHat() {
+// Accessories sit STRAIGHT on the flat top edge of the logo (centred over it, no tilt) and drop in after the drawing.
+function LogoAccessory({ kind }: { kind: Accessory }) {
   return (
-    <svg className="ewl-hat" viewBox="0 0 100 90" aria-hidden="true">
-      <path d="M14 66 C24 36 44 12 70 8 C82 6 90 14 92 26 C86 22 80 22 76 28 C70 40 72 56 74 66 Z" fill="#d62839" />
-      <path d="M48 20 C58 12 68 9 78 10" stroke="#ff6b78" strokeWidth="4" fill="none" strokeLinecap="round" opacity=".55" />
-      <rect x="6" y="60" width="78" height="18" rx="9" fill="#fff" />
-      <circle cx="90" cy="30" r="9" fill="#fff" />
+    <svg className={`ewl-acc acc-${kind}`} viewBox="0 0 100 90" aria-hidden="true">
+      {kind === 'santa' ? <>
+        <path d="M16 70 C20 44 34 18 56 12 C70 8 82 12 88 22 C80 22 74 28 72 38 C70 48 72 60 78 70 Z" fill="#d62839" />
+        <path d="M44 22 C52 15 62 12 72 12" stroke="#ff6b78" strokeWidth="4" fill="none" strokeLinecap="round" opacity=".5" />
+        <rect x="8" y="64" width="84" height="18" rx="9" fill="#fff" />
+        <circle cx="88" cy="24" r="9" fill="#fff" />
+      </> : kind === 'party' ? <>
+        <path d="M28 84 L50 6 L72 84 Z" fill="#ff5c8a" />
+        <path d="M44 27 L56 27 L59.5 40 L40.5 40 Z M36 55 L64 55 L67.5 68 L32.5 68 Z" fill="#ffcf3f" />
+        <ellipse cx="50" cy="84" rx="24" ry="4" fill="#ffcf3f" />
+        <circle cx="50" cy="7" r="7" fill="#4fd1c5" />
+      </> : kind === 'bunny' ? <>
+        <ellipse cx="34" cy="44" rx="11" ry="40" transform="rotate(-10 34 84)" fill="#fff" />
+        <ellipse cx="34" cy="48" rx="5.5" ry="30" transform="rotate(-10 34 84)" fill="#f7b7d2" />
+        <ellipse cx="66" cy="44" rx="11" ry="40" transform="rotate(10 66 84)" fill="#fff" />
+        <ellipse cx="66" cy="48" rx="5.5" ry="30" transform="rotate(10 66 84)" fill="#f7b7d2" />
+      </> : kind === 'witch' ? <>
+        <path d="M30 76 C36 52 42 30 54 10 C58 4 68 2 74 8 C64 8 60 16 60 26 C60 44 64 62 70 76 Z" fill="#5b2a7a" stroke="#ff8c1a" strokeWidth="2" />
+        <rect x="31" y="62" width="39" height="8" fill="#ff8c1a" />
+        <ellipse cx="50" cy="78" rx="48" ry="9" fill="#5b2a7a" stroke="#ff8c1a" strokeWidth="2" />
+      </> : <>
+        <ellipse cx="50" cy="76" rx="48" ry="11" fill="#d9a441" />
+        <path d="M8 74 Q50 82 92 74" stroke="#b5832a" strokeWidth="2" fill="none" />
+        <path d="M24 74 C24 44 36 34 50 34 C64 34 76 44 76 74 Z" fill="#e8b85a" />
+        <rect x="24" y="62" width="52" height="9" fill="#e63946" />
+        <path d="M32 50 L68 50 M30 58 L70 58" stroke="#c99536" strokeWidth="1.5" />
+      </>}
+    </svg>
+  );
+}
+
+// Festa Junina bunting across the top of the screen.
+function Garland({ colors }: { colors: string[] }) {
+  const n = 18;
+  return (
+    <svg className="ewl-garland" viewBox="0 0 1000 90" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 10 Q500 60 1000 10" stroke="rgba(255,255,255,.55)" strokeWidth="2" fill="none" vectorEffect="non-scaling-stroke" />
+      {Array.from({ length: n }, (_, i) => {
+        const x = (i + 0.5) * (1000 / n), y = 10 + 25 * (1 - Math.pow((x - 500) / 500, 2)), w = 22;
+        return <path key={i} d={`M${x - w} ${y} L${x + w} ${y} L${x} ${y + 40} Z`} fill={colors[i % colors.length]} />;
+      })}
     </svg>
   );
 }

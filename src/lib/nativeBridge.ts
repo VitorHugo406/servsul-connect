@@ -25,9 +25,11 @@ export async function clearNativeDevice() {
 
 /** Tells the app the signed-in person's birthday (MM-DD, no year) and first name: the launcher icon celebrates that day and the app sends a "Feliz aniversário" notification. */
 export function syncNativeBirthday(birthDate: string | null | undefined, name?: string | null) {
-  const n = native(); if (!n) return;
   const mmdd = birthDate && /^\d{4}-\d{2}-\d{2}/.test(birthDate) ? birthDate.slice(5, 10) : '';
   const first = (name || '').trim().split(/\s+/)[0] || '';
+  // the web/app opening uses it too (src/lib/season.ts: birthday theme on the loader before login data loads)
+  try { if (mmdd) localStorage.setItem('ewvon:bday', JSON.stringify({ md: mmdd, name: first })); else localStorage.removeItem('ewvon:bday'); } catch { /* ignore */ }
+  const n = native(); if (!n) return;
   try { if (typeof n.setBirthdayInfo === 'function') n.setBirthdayInfo(mmdd, first); else if (typeof n.setBirthday === 'function') n.setBirthday(mmdd); } catch { /* older app */ }
 }
 

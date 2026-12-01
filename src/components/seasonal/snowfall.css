@@ -1,16 +1,46 @@
-/* Snowfall layer (Snowfall.tsx). Prefix snw- to avoid clashing with short global class names. */
+/* Seasonal particle layer (Snowfall.tsx). Prefix snw- to avoid clashing with short global class names.
+   Only transform/opacity animate. z-index -1: the parent creates the stacking context (isolation) so the pieces stay
+   behind the content. */
 .snw { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
 .snw i {
-  position: absolute; top: -24px; display: block; border-radius: 50%; background: #fff; font-style: normal; line-height: 1;
-  box-shadow: 0 0 6px rgba(255, 255, 255, .55); animation-name: snw-fall; animation-timing-function: linear; animation-iteration-count: infinite;
-  will-change: transform;
+  position: absolute; top: -30px; display: block; font-style: normal; line-height: 1; color: var(--c, #fff);
+  animation-name: snw-fall; animation-timing-function: linear; animation-iteration-count: infinite; will-change: transform;
 }
-.snw i.snw-star { background: none; box-shadow: none; color: #fff; text-shadow: 0 0 8px rgba(255, 255, 255, .6); width: auto !important; height: auto !important; }
-.snw-subtle i { box-shadow: none; background: hsl(var(--foreground) / .35); }
-html.dark .snw-subtle i, .ew .snw-subtle i { background: rgba(255, 255, 255, .75); }
-@keyframes snw-fall {
-  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  50% { transform: translate3d(var(--snw-x, 20px), 55vh, 0) rotate(180deg); }
-  100% { transform: translate3d(0, 112vh, 0) rotate(360deg); }
-}
+/* snow */
+.snw-snow i { border-radius: 50%; background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, .55); }
+.snw-snow i.snw-star { background: none; box-shadow: none; text-shadow: 0 0 8px rgba(255, 255, 255, .6); }
+.snw-subtle.snw-snow i { box-shadow: none; background: hsl(var(--foreground) / .35); }
+html.dark .snw-subtle.snw-snow i, .ew .snw-subtle.snw-snow i { background: rgba(255, 255, 255, .75); }
+/* confetti: little paper strips that flip while falling */
+.snw-confetti i { background: var(--c); border-radius: 1px; animation-name: snw-fall-flip; }
+/* petals */
+.snw-petals i { background: var(--c); border-radius: 75% 0 75% 0; }
+/* eggs: pastel with a stripe */
+.snw-eggs i { border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: linear-gradient(var(--c) 0 42%, #fff 42% 56%, var(--c) 56%); box-shadow: inset -2px -3px 0 rgba(0, 0, 0, .08); }
+/* hearts rise */
+.snw-hearts i { top: auto; bottom: -30px; animation-name: snw-rise; text-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
+/* balloons rise with a string */
+.snw-balloons i { top: auto; bottom: -60px; border-radius: 50% 50% 48% 48% / 55% 55% 45% 45%; animation-name: snw-rise;
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .55), transparent 30%), var(--c); }
+.snw-balloons i::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 140%; background: rgba(255, 255, 255, .45); }
+.snw-subtle.snw-balloons i::after { background: hsl(var(--foreground) / .25); }
+/* embers: tiny glowing dots rising and fading */
+.snw-embers i { top: auto; bottom: -10px; width: 4px !important; height: 4px !important; border-radius: 50%; background: var(--c, #ffb347); box-shadow: 0 0 8px 2px color-mix(in srgb, var(--c, #ff8c28) 70%, transparent); animation-name: snw-ember; }
+/* sparkles twinkle in place */
+.snw-sparkles i { animation-name: snw-twinkle; animation-timing-function: ease-in-out; text-shadow: 0 0 10px var(--c); }
+/* bats fly across */
+.snw-bats i { animation-name: snw-fly; filter: drop-shadow(0 0 6px rgba(255, 140, 30, .5)); }
+.snw-subtle.snw-bats i { filter: grayscale(1) opacity(.7); }
+/* firework bursts: 12 dots flying out from a point */
+.snw-bursts i { width: 0; height: 0; animation-name: none; }
+.snw-bursts i b { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px 2px var(--c);
+  transform: rotate(var(--a)) translateX(0); opacity: 0; animation: snw-burst ease-out infinite; animation-duration: inherit; animation-delay: inherit; }
+
+@keyframes snw-fall { 0% { transform: translate3d(0, 0, 0) rotate(0deg); } 50% { transform: translate3d(var(--snw-x, 20px), 55vh, 0) rotate(180deg); } 100% { transform: translate3d(0, 112vh, 0) rotate(360deg); } }
+@keyframes snw-fall-flip { 0% { transform: translate3d(0, 0, 0) rotate(0deg) scaleX(1); } 25% { transform: translate3d(calc(var(--snw-x, 20px) * .5), 28vh, 0) rotate(160deg) scaleX(-1); } 50% { transform: translate3d(var(--snw-x, 20px), 56vh, 0) rotate(320deg) scaleX(1); } 75% { transform: translate3d(calc(var(--snw-x, 20px) * .5), 84vh, 0) rotate(480deg) scaleX(-1); } 100% { transform: translate3d(0, 112vh, 0) rotate(640deg) scaleX(1); } }
+@keyframes snw-rise { 0% { transform: translate3d(0, 0, 0) rotate(-6deg); } 50% { transform: translate3d(var(--snw-x, 20px), -58vh, 0) rotate(6deg); } 100% { transform: translate3d(0, -118vh, 0) rotate(-6deg); } }
+@keyframes snw-ember { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate3d(var(--snw-x, 20px), -70vh, 0); opacity: 0; } }
+@keyframes snw-twinkle { 0%, 100% { transform: scale(.4) rotate(0deg); opacity: .15; } 50% { transform: scale(1) rotate(45deg); opacity: 1; } }
+@keyframes snw-fly { 0% { transform: translate3d(-10vw, 0, 0); } 25% { transform: translate3d(22vw, -24px, 0); } 50% { transform: translate3d(50vw, 10px, 0); } 75% { transform: translate3d(78vw, -18px, 0); } 100% { transform: translate3d(112vw, 0, 0); } }
+@keyframes snw-burst { 0% { transform: rotate(var(--a)) translateX(0) scale(1); opacity: 0; } 8% { opacity: 1; } 70% { opacity: .9; } 100% { transform: rotate(var(--a)) translateX(110px) translateY(18px) scale(.35); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .snw { display: none; } }

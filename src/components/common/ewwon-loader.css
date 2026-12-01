@@ -34,18 +34,29 @@
   .ewl-msg, .ewl-bar { animation: none; opacity: 1; transform: none; }
 }
 
-/* Christmas loader (ewl-xmas, src/lib/season.ts: 1–25 Dec): night-blue sky, snow (Snowfall), Santa hat on the logo,
-   snow piling up at the bottom, warm red glow and a candy-cane progress bar. Only transform/opacity animate. */
-.ewl-screen.ewl-xmas { background: radial-gradient(circle at 50% 38%, #17305a 0%, #0b1a33 45%, #050b17 100%); overflow: hidden; }
-.ewl-xmas .ewl-glow { background: radial-gradient(circle, rgba(255, 90, 100, .2), rgba(80, 200, 140, .08) 45%, transparent 66%); }
-.ewl-hat { position: absolute; width: 58%; right: -20%; top: -36%; transform-origin: 30% 90%; opacity: 0;
-  animation: ewl-hat-drop .7s cubic-bezier(.3, 1.45, .5, 1) calc(1.35s - var(--ewl-t, 0s)) forwards; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); }
-@keyframes ewl-hat-drop { 0% { opacity: 0; transform: translateY(-70px) rotate(-8deg); } 60% { opacity: 1; } 100% { opacity: 1; transform: translateY(0) rotate(14deg); } }
-.ewl-ground { position: absolute; left: -10%; right: -10%; bottom: -40px; height: 120px; border-radius: 50% 50% 0 0 / 70% 70% 0 0; z-index: -1;
-  background: linear-gradient(#f4f8ff, #c9d8ee); box-shadow: 0 -6px 30px rgba(255, 255, 255, .18);
-  transform-origin: bottom; transform: scaleY(.05); animation: ewl-pile 7s cubic-bezier(.2, .7, .3, 1) calc(.2s - var(--ewl-t, 0s)) forwards; }
+/* Seasonal loader (ewl-season, src/lib/season.ts — same dates as the launcher icon): themed sky (inline background),
+   particles (Snowfall), an accessory dropping STRAIGHT onto the flat top edge of the logo, optional ground (snow pile /
+   bonfire glow) and bunting, a greeting and a themed bar. Only transform/opacity animate. */
+.ewl-screen.ewl-season { overflow: hidden; }
+.ewl-season .ewl-glow { background: radial-gradient(circle, var(--ewl-glow, rgba(255, 255, 255, .12)), transparent 64%); }
+/* the logo's flat top edge spans x 115–170 of 263 (viewBox −6..269): centre ≈ 55% of the stage, top ≈ 3% */
+.ewl-acc { position: absolute; left: 55%; bottom: 95%; width: 52%; transform: translateX(-50%); opacity: 0;
+  animation: ewl-acc-drop .7s cubic-bezier(.3, 1.45, .5, 1) calc(1.35s - var(--ewl-t, 0s)) forwards; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); }
+.ewl-acc.acc-party { width: 30%; }
+.ewl-acc.acc-bunny { width: 56%; bottom: 88%; }
+.ewl-acc.acc-witch { width: 64%; bottom: 92%; }
+.ewl-acc.acc-straw { width: 66%; bottom: 90%; }
+.ewl-acc.acc-santa { bottom: 90%; }
+@keyframes ewl-acc-drop { 0% { opacity: 0; transform: translate(-50%, -70px); } 60% { opacity: 1; } 100% { opacity: 1; transform: translate(-50%, 0); } }
+.ewl-ground { position: absolute; left: -10%; right: -10%; bottom: -40px; height: 120px; z-index: -1; transform-origin: bottom; }
+.ewl-ground.g-snow { border-radius: 50% 50% 0 0 / 70% 70% 0 0; background: linear-gradient(#f4f8ff, #c9d8ee); box-shadow: 0 -6px 30px rgba(255, 255, 255, .18);
+  transform: scaleY(.05); animation: ewl-pile 7s cubic-bezier(.2, .7, .3, 1) calc(.2s - var(--ewl-t, 0s)) forwards; }
+.ewl-ground.g-fire { left: 0; right: 0; bottom: -60px; height: 260px; background: radial-gradient(ellipse at 50% 100%, rgba(255, 150, 40, .55), rgba(255, 80, 20, .18) 45%, transparent 70%);
+  animation: ewl-fire 1.8s ease-in-out infinite alternate; }
 @keyframes ewl-pile { to { transform: scaleY(1); } }
-.ewl-xmas .ewl-greet { color: rgba(255, 255, 255, .72); letter-spacing: .04em; }
-.ewl-xmas .ewl-bar { background: rgba(255, 255, 255, .14); }
-.ewl-xmas .ewl-bar i { width: 55%; background: repeating-linear-gradient(-45deg, #e03344 0 6px, #fff 6px 12px); }
-@media (prefers-reduced-motion: reduce) { .ewl-hat { animation: none; opacity: 1; transform: rotate(14deg); } .ewl-ground { animation: none; transform: none; } }
+@keyframes ewl-fire { from { opacity: .7; transform: scaleY(.94); } to { opacity: 1; transform: scaleY(1.05); } }
+.ewl-garland { position: absolute; top: 0; left: 0; width: 100%; height: 76px; z-index: -1; }
+.ewl-season .ewl-greet { color: rgba(255, 255, 255, .78); letter-spacing: .04em; }
+.ewl-season .ewl-bar { background: rgba(255, 255, 255, .14); }
+.ewl-season .ewl-bar i { width: 55%; background: var(--ewl-barc, currentColor); }
+@media (prefers-reduced-motion: reduce) { .ewl-acc { animation: none; opacity: 1; } .ewl-ground { animation: none !important; transform: none !important; } }
