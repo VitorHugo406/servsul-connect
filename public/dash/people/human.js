@@ -265,6 +265,112 @@ float clothPart() {
       if (p.typing) typingPose(p, p.t);
     }
   };
+
+  // ---------- light version for the other floors: one posed, dressed, vertex-coloured geometry per person ----------
+  // (low-poly body/hair *_lo.glb, posed once per gender/hair/pose on the CPU, then only the colours change per person;
+  //  the Dash merges every person of a floor into one object, so there is never an undressed or old doll there)
+  H.low = { ready: false, bodies: {}, hairs: {}, cache: new Map() };
+  H.loadLow = function (base, ver) {
+    if (H.low.promise) return H.low.promise;
+    const q = ver ? '?v=' + ver : '', L = new THREE.GLTFLoader();
+    H.low.promise = Promise.all([H.promise || Promise.resolve(false), loadGLB(L, base + 'body_m_lo.glb' + q), loadGLB(L, base + 'body_f_lo.glb' + q),
+      ...HAIRS.map((h) => loadGLB(L, base + 'hair_' + h + '_lo.glb' + q))])
+      .then(([ok, bm, bf, ...hs]) => {
+        if (!ok) return false;
+        [['M', bm], ['F', bf]].forEach(([k, g]) => { H.low.bodies[k] = g.scene; });
+        HAIRS.forEach((h, i) => { let mesh = null; hs[i].scene.updateMatrixWorld(true); hs[i].scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; }); H.low.hairs[h] = mesh; });
+        H.low.ready = true; return true;
+      }).catch((e) => { console.warn('HUM low', e); return false; });
+    return H.low.promise;
+  };
+  // same cut as the shader (0 skin, 1 jacket, 2 shirt, 3 trousers, 4 shoes, 5 tie, 6 lapel, 7 button)
+  function partJS(lm, x, y, z, tie) {
+    const ax = Math.abs(x);
+    if (ax > lm.wrist) return 0;
+    if (y > lm.neck + 0.035 && ax < 0.14) return 0;
+    if (ax > lm.wrist - 0.035) return 2;
+    if (y > lm.neck - 0.025 && ax < 0.075 + (y - lm.neck) * 0.3) return 2;
+    if (y < lm.ankle) return 4;
+    if (y < lm.hem && ax < 0.3) return 3;
+    const vb = lm.vb, open = Math.min((y - vb) * 0.3, 0.105);
+    if (y < vb && ax < 0.3) {
+      if (z > lm.front - 0.02 && ax < (vb - y) * 0.55 + 0.004) return 3;
+      if (y < lm.legs - 0.04 && ax < 0.07) return 3;
+    }
+    if (z > lm.front && y > vb && ax < open) return tie && ax < 0.016 + (lm.neck - y) * 0.06 ? 5 : 2;
+    return 1;
+  }
+  const v3 = new THREE.Vector3(), n3 = new THREE.Vector3();
+  function posedLow(gender, hs, beard, mode) {
+    const key = gender + '|' + hs + '|' + (beard ? 1 : 0) + '|' + mode;
+    let c = H.low.cache.get(key); if (c) return c;
+    const root = THREE.SkeletonUtils.clone(H.low.bodies[gender]); let body = null; const bones = {}, extra = [];
+    root.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh && o.material && /Superhero/i.test(o.material.name)) body = o; });
+    const lm = landmarks(body);
+    const p = { g: root, bones, t: 0.4 };
+    const clip = H.clips[{ stand: 'Idle_Loop', sit: 'Sitting_Idle_Loop', type: 'Sitting_Idle_Loop', walk: 'Walk_Formal_Loop' }[mode] || 'Idle_Loop'];
+    const mixer = new THREE.AnimationMixer(root), act = mixer.clipAction(clip); act.play(); act.time = 0.4; mixer.update(0);
+    root.updateMatrixWorld(true);
+    if (mode === 'type') typingPose(p, 0.4);
+    root.updateMatrixWorld(true);
+    const P = [], K = [], I = [], INF = [];
+    const take = (mesh, kind, fixedMat) => {
+      const g = mesh.geometry, pos = g.attributes.position, nor = g.attributes.normal, base = P.length / 3;
+      for (let i = 0; i < pos.count; i++) {
+        v3.fromBufferAttribute(pos, i); n3.fromBufferAttribute(nor, i);
+        let part = kind;
+        let inf = 0;
+        if (kind < 0) { part = partJS(lm, v3.x, v3.y, v3.z, true); inf = part === 0 ? 0 : part === 3 ? 0.02 : 0.012; }
+        if (fixedMat) v3.applyMatrix4(fixedMat); else { mesh.boneTransform(i, v3); v3.applyMatrix4(mesh.matrixWorld); }
+        P.push(v3.x, v3.y, v3.z); K.push(part); INF.push(inf);
+      }
+      const ix = g.index ? g.index.array : null;
+      if (ix) for (let i = 0; i < ix.length; i++) I.push(ix[i] + base); else for (let i = 0; i < pos.count; i++) I.push(base + i);
+    };
+    take(body, -1);
+    const hairM = (id) => {
+      const src = H.low.hairs[id]; if (!src) return;
+      if (src.isSkinnedMesh) {
+        const names = src.skeleton.bones.map((b) => b.name), si = src.geometry.attributes.skinIndex, g = src.geometry.clone();
+        const map = names.map((nm) => Math.max(0, body.skeleton.bones.findIndex((b) => b.name === nm)));
+        const arr = new Uint16Array(si.count * 4);
+        for (let i = 0; i < si.count; i++) { arr[i * 4] = map[si.getX(i)]; arr[i * 4 + 1] = map[si.getY(i)]; arr[i * 4 + 2] = map[si.getZ(i)]; arr[i * 4 + 3] = map[si.getW(i)]; }
+        g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(arr, 4));
+        const m = new THREE.SkinnedMesh(g, src.material); body.parent.add(m); m.bind(body.skeleton, body.bindMatrix); m.updateMatrixWorld(true);
+        take(m, 8); extra.push(g);
+      } else {
+        const head = bones.Head, rel = new THREE.Matrix4().copy(head.matrixWorld).invert().multiply(body.matrixWorld).multiply(src.matrixWorld);
+        // its place in the current pose = head bone now × (hair relative to the head in the bind pose)
+        const rest = THREE.SkeletonUtils.clone(H.low.bodies[gender]); let rb = null, rh = null;
+        rest.traverse((o) => { if (o.isBone && o.name === 'Head') rh = o; if (o.isSkinnedMesh && /Superhero/i.test(o.material.name)) rb = o; }); rest.updateMatrixWorld(true);
+        rel.copy(rh.matrixWorld).invert().multiply(rb.matrixWorld).multiply(src.matrixWorld);
+        take(src, 8, new THREE.Matrix4().multiplyMatrices(head.matrixWorld, rel));
+      }
+    };
+    hairM(hs); if (beard) hairM('beard');
+    mixer.stopAllAction(); mixer.uncacheRoot(root); extra.forEach((g) => g.dispose());
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    geo.setIndex(I); geo.computeVertexNormals();
+    // clothes a little looser than the body (along the posed normal), then final normals
+    { const pa = geo.attributes.position, na = geo.attributes.normal; for (let i = 0; i < pa.count; i++) if (INF[i]) pa.setXYZ(i, pa.getX(i) + na.getX(i) * INF[i], pa.getY(i) + na.getY(i) * INF[i], pa.getZ(i) + na.getZ(i) * INF[i]); geo.computeVertexNormals(); }
+    c = { geo, part: Uint8Array.from(K) }; H.low.cache.set(key, c);
+    return c;
+  }
+  // look: {gender, hs, beard, tie, skin, hair, shirt (jacket), inner, pants} as hex numbers; colours are sRGB hex like the
+  // other baked Dash pieces. Returns a BufferGeometry in metres (feet at y 0, facing +z).
+  H.lowGeo = function (look, mode) {
+    const F = look.gender === 'F' ? 'F' : 'M', c = posedLow(F, look.hs || (F === 'F' ? 'long' : 'simpleparted'), F === 'M' && !!look.beard, mode || 'stand');
+    const col = (h) => new THREE.Color(h).convertSRGBToLinear(), C = [col(look.skin != null ? look.skin : 0xC98E67), col(look.shirt != null ? look.shirt : 0x2b3442), col(look.inner != null ? look.inner : 0xE4E8EE),
+      col(look.pants != null ? look.pants : 0x262B35), col(0x1b1715), col(look.tie ? (look.tieColor != null ? look.tieColor : 0x7a1f2b) : (look.inner != null ? look.inner : 0xE4E8EE)),
+      col(look.shirt != null ? look.shirt : 0x2b3442).multiplyScalar(0.72), col(0x1b1715), col(look.hair != null ? look.hair : 0x2a2018)];
+    const n = c.part.length, arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { const k = C[c.part[i]] || C[1]; arr[i * 3] = k.r; arr[i * 3 + 1] = k.g; arr[i * 3 + 2] = k.b; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', c.geo.attributes.position); g.setAttribute('normal', c.geo.attributes.normal); g.setIndex(c.geo.index);
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    return g;
+  };
   H.dispose = function (p) {
     const i = H.list.indexOf(p); if (i >= 0) H.list.splice(i, 1);
     p.mixer.stopAllAction(); p.mixer.uncacheRoot(p.g);
