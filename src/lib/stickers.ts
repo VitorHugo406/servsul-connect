@@ -226,7 +226,10 @@ export function chatPreview(content: string | null | undefined, max = 60): strin
   const voice = c.match(/^🎤 \[(\d{1,2}:\d{2})\]\(voice:/);
   if (voice) return `🎤 Áudio (${voice[1]})`;
   const lines = c.split('\n');
-  const text = lines.filter((l) => !/^(📷|📎) \[.+?\]\(.+?\)$/.test(l) && !/^(📝|🏷️|⚡|📅|📌) /.test(l)).join(' ').replace(/^📋 Card #\d+ — /, '📋 ').replace(/\s+/g, ' ').trim();
+  // preview never shows the formatting marks (*negrito* _itálico_ ~riscado~ `código`) nor link syntax — they used to
+  // appear raw in the PC list, and cutting the line left a lone "*" at the start
+  const text = lines.filter((l) => !/^(📷|📎) \[.+?\]\(.+?\)$/.test(l) && !/^(📝|🏷️|⚡|📅|📌) /.test(l)).join(' ').replace(/^📋 Card #\d+ — /, '📋 ')
+    .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1').replace(/(^|[^\w*_~`])([*_~`])([^*_~`]+?)\2(?=[^\w*_~`]|$)/g, '$1$3').replace(/\s+/g, ' ').trim();
   const imgs = lines.filter((l) => l.startsWith('📷 [')).length;
   const file = c.match(/^📎 \[(.+?)\]/m);
   const out = text || (imgs ? (imgs > 1 ? `📷 ${imgs} fotos` : '📷 Foto') : file ? `📎 ${file[1]}` : '');
