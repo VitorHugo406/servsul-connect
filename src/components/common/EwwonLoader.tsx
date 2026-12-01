@@ -140,6 +140,18 @@ function Garland({ colors }: { colors: string[] }) {
   );
 }
 
+/** While the opening is still on screen, a section/chunk that is loading keeps it up (instead of showing its own
+ *  logo afterwards — that looked like the loading screen playing twice, owner 01/12/2026). Renders nothing. */
+export const bootPending = () => bootAllowed && !bootDone;
+export function BootHold() {
+  useEffect(() => {
+    if (bootDone) return;
+    active++; emit();
+    return () => { active--; emit(); };
+  }, []);
+  return null;
+}
+
 /** Mounted once at the App root: keeps the opening on top until it has finished AND the app is ready. */
 export function BootCurtain() {
   const [, force] = useState(0);
@@ -160,7 +172,7 @@ export function BootCurtain() {
           if (active > 0) return;
           setFade(true);
           timer = window.setTimeout(() => { bootDone = true; curtainOn = false; emit(); force((n) => n + 1); }, 380);
-        }, 220);
+        }, 650);
       } else timer = window.setTimeout(check, Math.max(60, left * 1000));
     };
     const off = subscribe(check);

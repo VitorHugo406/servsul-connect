@@ -271,21 +271,21 @@ label.ibtn input{width:18px;height:18px;border:0;padding:0;background:none;curso
 #ewvLoad.out{opacity:0;pointer-events:none}
 #ewvLoad .ewl-box{width:min(340px,82vw);text-align:center}
 #ewvLoad .ewl-logo{width:112px;height:auto;display:block;margin:0 auto 18px;overflow:visible}
-#ewvLoad .ewl-logo path{fill:#2358C3;fill-opacity:0;stroke:#2358C3;stroke-width:2.4;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:ewlDraw 1.5s cubic-bezier(.5,0,.2,1) forwards,ewlFill .6s 1.15s ease forwards}
-#ewvLoad .ewl-logo path+path{animation-delay:.18s,1.3s}
+#ewvLoad .ewl-logo path{fill:#2358C3;transform-box:fill-box;transform-origin:center;opacity:0;animation:ewlIn .7s cubic-bezier(.2,.8,.2,1) forwards;will-change:transform,opacity}
+#ewvLoad .ewl-logo path+path{animation-delay:.16s}
 #ewvLoad .ewl-name{font-weight:800;font-size:20px;color:#12151C;margin-bottom:18px;letter-spacing:-.01em}
 #ewvLoad .ewl-bar{position:relative;height:8px;border-radius:999px;background:#D6DEE8;overflow:hidden}
 #ewvLoad .ewl-bar::after{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.65),rgba(255,255,255,0));transform:translateX(-100%);animation:ewlShim 1.15s linear infinite;will-change:transform}
-#ewvLoad .ewl-logo{animation:ewlBreath 1.8s 1.9s ease-in-out infinite;will-change:transform}
-#ewvLoad .ewl-bar i{display:block;height:100%;width:0;border-radius:999px;background:#2358C3}
+#ewvLoad .ewl-logo{animation:ewlBreath 1.8s .9s ease-in-out infinite;will-change:transform}
+#ewvLoad .ewl-bar i{display:block;height:100%;width:100%;border-radius:999px;background:#2358C3;transform:scaleX(0);transform-origin:left center;transition:transform .9s cubic-bezier(.25,.8,.25,1);will-change:transform}
 #ewvLoad .ewl-pct{margin-top:12px;display:flex;justify-content:center;align-items:baseline;gap:10px}
 #ewvLoad .ewl-pct b{font-size:22px;font-weight:800;color:#12151C;min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
 #ewvLoad .ewl-pct span{font-size:13px;font-weight:600;text-align:left}
-@keyframes ewlDraw{to{stroke-dashoffset:0}}
+@keyframes ewlIn{from{opacity:0;transform:translate3d(-14px,10px,0) scale(.86)}to{opacity:1;transform:none}}
 @keyframes ewlShim{to{transform:translateX(300%)}}
 @keyframes ewlBreath{0%,100%{transform:scale(1)}50%{transform:scale(.94)}}
 @keyframes ewlFill{to{fill-opacity:1;stroke-opacity:0}}
-@media (prefers-reduced-motion:reduce){#ewvLoad .ewl-logo path{animation:none;fill-opacity:1;stroke-dashoffset:0}#ewvLoad .ewl-logo,#ewvLoad .ewl-bar::after{animation:none}}
+@media (prefers-reduced-motion:reduce){#ewvLoad .ewl-logo path{animation:none;opacity:1}#ewvLoad .ewl-logo,#ewvLoad .ewl-bar::after{animation:none}}
 </style>
 <div id="ewvLoad" role="status" aria-live="polite" aria-label="Carregando o Dash"><div class="ewl-box">
 <svg class="ewl-logo" viewBox="-6 -6 275 214" aria-hidden="true"><path d="M262 85 L253 76 L253 75 L251 74 L143 74 L142 75 L138 75 L137 76 L132 77 L119 84 L70 132 L69 132 L45 156 L44 156 L41 159 L41 161 L69 192 L80 198 L82 198 L86 200 L91 200 L92 201 L167 201 L168 200 L173 200 L174 199 L180 198 L190 193 L198 186 L199 186 L240 145 L230 150 L228 150 L221 153 L218 153 L217 154 L212 154 L211 155 L109 155 L108 153 L135 127 L142 123 L144 123 L148 121 L154 121 L155 120 L218 120 L219 119 L225 118 L234 113 L242 105 L243 105 L262 86Z" pathLength="1"/><path d="M235 57 L206 26 L206 25 L190 9 L187 8 L185 6 L183 6 L178 3 L176 3 L172 1 L168 1 L167 0 L121 0 L120 1 L116 1 L115 2 L109 3 L97 9 L93 12 L70 35 L69 35 L28 75 L27 75 L9 93 L8 93 L3 98 L1 102 L1 104 L0 105 L0 115 L3 122 L22 141 L23 141 L102 64 L103 64 L110 57 L116 53 L126 49 L130 49 L131 48 L208 48 L209 49 L214 49 L215 50 L223 51Z" pathLength="1"/></svg>
@@ -300,7 +300,7 @@ label.ibtn input{width:18px;height:18px;border:0;padding:0;background:none;curso
   function paint(){
     if(!el||!el.isConnected)return;
     shown+=(target-shown)*.14+(target>shown?.04:0);if(Math.abs(target-shown)<.25)shown=target;
-    fill.style.width=shown+'%';pct.textContent=Math.round(shown)+'%';
+    fill.style.transform='scaleX('+(target/100)+')';pct.textContent=Math.round(shown)+'%';
     var l=steps[0].l;for(var i=0;i<steps.length;i++){if(steps[i].p<=shown+.5)l=steps[i].l}
     if(lbl.textContent!==l)lbl.textContent=l;
     if(fin&&shown>=99.5){var f=fin;fin=null;f();return}

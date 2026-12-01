@@ -64,7 +64,9 @@ export function AuthProvider({children}:{children:ReactNode}){
    if(away>60_000||expired){
     const{data:{session:s2}}=await supabase.auth.getSession();
     if(!s2)return;   /* the sign-out handling above decides what to do */
-    if(expired||failRef.current){
+    /* reload only after a real absence whose requests failed: an expired token is renewed by getSession above, and
+       reloading for it made the phone app play the opening twice when it was reopened (owner 01/12/2026) */
+    if(away>60_000&&failRef.current){
      let last=0;try{last=+(sessionStorage.getItem('ewvon:resume-reload')||0)}catch{}
      if(Date.now()-last>90_000){try{sessionStorage.setItem('ewvon:resume-reload',String(Date.now()))}catch{}window.location.reload();return;}
     }
