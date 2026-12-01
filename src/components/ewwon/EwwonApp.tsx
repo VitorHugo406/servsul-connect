@@ -1076,7 +1076,7 @@ export default function EwwonApp() {
 
   const fsPx = [13.5, 14.5, 16.5][cur?.set.fs ?? 1];
   const ffCss = ['inherit', 'Georgia,serif', 'ui-monospace,Menlo,monospace'][cur?.set.ff ?? 0];
-  const col = [['var(--ac)', 'var(--acx)'], ['#4f8cff', '#fff'], ['#2fbf71', '#fff'], ['#8b5cf6', '#fff']][cur?.set.col ?? 0];
+  const col = [['var(--ac)', 'var(--acx)'], ['#4f8cff', '#fff'], ['#2fbf71', '#fff'], ['#8b5cf6', '#fff']][cur?.set.col ?? 0] || ['var(--ac)', 'var(--acx)'];   /* 0 = black & white (default); 4 (company colour, PC) shows the default here */
   const msgsVars: React.CSSProperties & Record<string, string> = {
     ['--fs' as string]: fsPx + 'px', ['--ff' as string]: ffCss, ['--mebg' as string]: col[0], ['--mefg' as string]: col[1],
   };
@@ -1695,7 +1695,7 @@ function ChatSheet({ c, api, P, tasks, onTasks, isMuted, onMute, onSet, onClose 
       <div className="sl">Tamanho do texto</div><Seg id="fs" items={['Pequeno', 'Médio', 'Grande']} value={s.fs} onChange={(v) => onSet({ fs: v })} />
       <div className="sl">Fonte</div><Seg id="ff" items={['Padrão', 'Serifada', 'Mono']} value={s.ff} onChange={(v) => onSet({ ff: v })} />
       <div className="sl">Cor das minhas mensagens</div>
-      <div className="swa" data-id="col">{['#ffffff', '#4f8cff', '#2fbf71', '#8b5cf6'].map((x, i) => <button key={x} data-v={i} aria-label={`Cor ${i + 1}`} className={i === s.col ? 'on' : ''} style={{ background: x }} onClick={() => onSet({ col: i })} />)}</div>
+      <div className="swa" data-id="col">{['bw', '#4f8cff', '#2fbf71', '#8b5cf6'].map((x, i) => <button key={x} data-v={i} aria-label={i ? `Cor ${i + 1}` : 'Preto e branco (padrão)'} className={i === s.col || (i === 0 && s.col === 4) ? 'on' : ''} style={x === 'bw' ? { background: 'linear-gradient(135deg,#111214 50%,#ffffff 50%)', backgroundImage: 'linear-gradient(135deg,#111214 50%,#ffffff 50%)' } : { background: x }} onClick={() => onSet({ col: i })} />)}</div>
       {c.kind !== 'group' ? <><div className="sl">Fundo do chat</div><Seg id="wall" items={['Nenhum', 'Pontos', 'Cor']} value={s.wall} onChange={(v) => onSet({ wall: v })} /></> : null}
       <div className="sl">Notificações</div>
       <Tg id="mute" t="Silenciar notificações" d="Não receber alertas desta conversa" on={isMuted} onChange={(v) => onMute(v, s.muteDur ?? 2)} />

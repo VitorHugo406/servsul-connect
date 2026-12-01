@@ -1,11 +1,12 @@
 // Own-bubble colour per conversation, shared with the mobile app (chat_member_prefs.bubble_color, same chat keys:
-// dm:<profile id>, sector:<id>, group:<id>). 0 = system default (soft tint of the company colour on the PC).
+// dm:<profile id>, sector:<id>, group:<id>). 0 = default BLACK & WHITE (owner 01/12/2026: whatever the company colour;
+// black bubble/white text in light mode, white bubble/black text in dark mode), 4 = soft tint of the company colour.
 import { useEffect, useState, type CSSProperties } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
-export const BUBBLE_COLORS = ['', '#4f8cff', '#2fbf71', '#8b5cf6'];
-export const BUBBLE_LABELS = ['Padrão (cor da empresa)', 'Azul', 'Verde', 'Roxo'];
+export const BUBBLE_COLORS = ['bw', '#4f8cff', '#2fbf71', '#8b5cf6', 'company'];
+export const BUBBLE_LABELS = ['Preto e branco (padrão)', 'Azul', 'Verde', 'Roxo', 'Cor da empresa'];
 const EVT = 'ewvon:bubble-color';
 
 /** PC dialog ids ("sector-<id>", "group-<id>", partner profile id) to the mobile chat key. */
@@ -42,4 +43,5 @@ export function useChatBubbleColor(chatKey: string | null) {
 
 /** Props for the thread root: a solid colour with white text when the person picked one. */
 export const bubbleStyle = (color: number): { 'data-bubble'?: string; style?: CSSProperties } =>
-  color > 0 && BUBBLE_COLORS[color] ? { 'data-bubble': String(color), style: { ['--chat-own-solid' as any]: BUBBLE_COLORS[color] } } : {};
+  color >= 1 && color <= 3 ? { 'data-bubble': String(color), style: { ['--chat-own-solid' as any]: BUBBLE_COLORS[color] } }
+    : color === 4 ? {} : { 'data-bubble': 'bw', style: { ['--chat-own-solid' as any]: '#111214' } };

@@ -144,3 +144,9 @@ aside[aria-label^="Detalhes da conversa"] > div:first-child > div { border-radiu
 .chat-thread[data-bubble] .chat-bubble-outgoing :is(.chat-message-text, .chat-message-text *, p, span):not(.chat-mention) { color: #fff !important; }
 .chat-thread[data-bubble] .chat-bubble-outgoing .chat-message-meta, .chat-thread[data-bubble] .chat-bubble-outgoing .chat-message-meta * { color: rgba(255,255,255,.82) !important; }
 .chat-thread[data-bubble] .chat-bubble-outgoing a { color: #fff !important; text-decoration: underline; }
+
+/* own bubble default = black & white (owner 01/12/2026), whatever the company colour */
+html.dark .chat-thread[data-bubble="bw"] .chat-bubble-outgoing { background: #f2f3f5 !important; color: #111214 !important; }
+html.dark .chat-thread[data-bubble="bw"] .chat-bubble-outgoing :is(.chat-message-text, .chat-message-text *, p, span):not(.chat-mention) { color: #111214 !important; }
+html.dark .chat-thread[data-bubble="bw"] .chat-bubble-outgoing .chat-message-meta, html.dark .chat-thread[data-bubble="bw"] .chat-bubble-outgoing .chat-message-meta * { color: rgba(17,18,20,.6) !important; }
+html.dark .chat-thread[data-bubble="bw"] .chat-bubble-outgoing a { color: #111214 !important; }
