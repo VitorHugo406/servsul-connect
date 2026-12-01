@@ -999,6 +999,17 @@ export default function EwwonApp() {
     if (boot && meId && !safeStore.get(`tut:${meId}`, false)) { const t = window.setTimeout(() => setTourOn(true), 900); return () => window.clearTimeout(t); }
   }, [boot, meId, permGate]);
 
+  // Birthdays follow the calendar day: when the day (or month) turns while the app stays open, the lists are rebuilt —
+  // someone whose birthday was 30/11 leaves "Já fizeram aniversário" on 01/12 (owner 01/12/2026)
+  useEffect(() => {
+    const dayKey = () => new Date().toDateString();
+    let k = dayKey();
+    const check = () => { const n = dayKey(); if (n === k) return; k = n; setBoot((b) => (b ? { ...b, birthdays: D.computeBirthdays(stateRef.current.people) } : b)); };
+    const t = window.setInterval(check, 60000);
+    document.addEventListener('visibilitychange', check);
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', check); };
+  }, []);
+
   // ------------------------------------------------------------ render guards
   if (err) {
     return (

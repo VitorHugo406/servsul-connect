@@ -164,7 +164,7 @@ export function BootCurtain() {
       if (bootDone) return;
       if (!curtainOn && active > 0) { curtainOn = true; emit(); force((n) => n + 1); }
       if (!curtainOn) return;
-      const min = seasonTheme() ? 3.6 : 2.6;      // the drawing + wordmark (+ seasonal accessory/greeting) has played
+      const min = seasonTheme() ? 2.4 : 1.8;      // the drawing + wordmark (+ seasonal accessory/greeting) has played
       const left = min - sinceFirst();
       if (active === 0 && left <= 0) {
         // the app must stay ready for a moment (one loader often replaces another: auth → company → data)
@@ -172,7 +172,7 @@ export function BootCurtain() {
           if (active > 0) return;
           setFade(true);
           timer = window.setTimeout(() => { bootDone = true; curtainOn = false; emit(); force((n) => n + 1); }, 380);
-        }, 650);
+        }, 350);
       } else timer = window.setTimeout(check, Math.max(60, left * 1000));
     };
     const off = subscribe(check);

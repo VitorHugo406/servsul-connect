@@ -283,6 +283,14 @@ export function useProfiles() {
 export function useBirthdays() {
   const { profiles, loading } = useProfiles();
   const { sectors } = useSectors();
+  // re-render when the day turns (an open tab kept last month's birthdays until reloaded)
+  const [, setDay] = useState(() => new Date().toDateString());
+  useEffect(() => {
+    const check = () => setDay(new Date().toDateString());
+    const t = window.setInterval(check, 60000);
+    document.addEventListener('visibilitychange', check);
+    return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', check); };
+  }, []);
   const today = new Date();
   const currentMonth = today.getMonth() + 1;
   const currentDay = today.getDate();
