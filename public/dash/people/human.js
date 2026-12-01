@@ -1,0 +1,273 @@
+// Realistic dressed people for the Dash (Quaternius Universal Base Characters + Universal Animation Library, CC0).
+// Nobody is ever shown unclothed: the base body is recoloured per vertex into skin (head, neck, hands),
+// jacket/blazer, shirt (V on the chest), tie, trousers and shoes.
+(function () {
+  const H = window.HUM = { ready: false, failed: false, base: '', bodies: {}, hairs: {}, clips: {}, list: [] };
+  const HAIRS = ['simpleparted', 'buzzed', 'long', 'buns', 'buzzedfemale', 'beard'];
+  const SKIN_RX = /^(head|neck|hand|thumb|index|middle|ring|pinky)/i;
+  const LEG_RX = /^(thigh|calf)/i, FOOT_RX = /^(foot|ball)/i;
+
+  // Landmarks of the bind pose (T-pose) from the skeleton, so the same cut works on both bodies.
+  function landmarks(mesh) {
+    const sk = mesh.skeleton, P = {}, m = new THREE.Matrix4();
+    sk.bones.forEach((b, i) => { m.copy(sk.boneInverses[i]).invert(); P[b.name] = new THREE.Vector3().setFromMatrixPosition(m); });
+    return {
+      neck: P.neck_01.y, wrist: P.hand_l.x - 0.012, hem: P.pelvis.y - 0.15, ankle: P.foot_l.y + 0.045,
+      vb: P.spine_02.y - 0.03, front: P.spine_03.z, legs: P.pelvis.y - 0.07,
+    };
+  }
+  // 0 = skin (head, neck above the collar, hands), 1 = clothes. Same rule as the fragment shader.
+  function isSkin(lm, x, y) { const ax = Math.abs(x); return ax > lm.wrist || (y > lm.neck + 0.035 && ax < 0.14); }
+
+  // Smooths the muscles away under the clothes (Taubin smoothing on welded vertices; skin and borders stay put)
+  function smoothCloth(g, lm, iters) {
+    const pos = g.attributes.position, n = pos.count, idx = g.index.array;
+    const key = new Map(), weld = new Int32Array(n); let w = 0;
+    for (let i = 0; i < n; i++) {
+      const k = Math.round(pos.getX(i) * 2e4) + ',' + Math.round(pos.getY(i) * 2e4) + ',' + Math.round(pos.getZ(i) * 2e4);
+      let v = key.get(k); if (v === undefined) { v = w++; key.set(k, v); } weld[i] = v;
+    }
+    const P = new Float32Array(w * 3), fix = new Uint8Array(w), nb = Array.from({ length: w }, () => new Set());
+    for (let i = 0; i < n; i++) { const v = weld[i]; P[v * 3] = pos.getX(i); P[v * 3 + 1] = pos.getY(i); P[v * 3 + 2] = pos.getZ(i); }
+    for (let v = 0; v < w; v++) if (isSkin(lm, P[v * 3], P[v * 3 + 1]) || P[v * 3 + 1] < lm.ankle) fix[v] = 1;
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = weld[idx[t]], b = weld[idx[t + 1]], c = weld[idx[t + 2]];
+      nb[a].add(b); nb[a].add(c); nb[b].add(a); nb[b].add(c); nb[c].add(a); nb[c].add(b);
+    }
+    // vertices next to skin are fixed too, so collars and cuffs keep their edge
+    const fix2 = fix.slice(); for (let v = 0; v < w; v++) if (fix[v]) nb[v].forEach((u) => { fix2[u] = 1; });
+    const Q = new Float32Array(w * 3);
+    const pass = (f) => {
+      for (let v = 0; v < w; v++) {
+        if (fix2[v] || !nb[v].size) { Q[v * 3] = P[v * 3]; Q[v * 3 + 1] = P[v * 3 + 1]; Q[v * 3 + 2] = P[v * 3 + 2]; continue; }
+        let x = 0, y = 0, z = 0; nb[v].forEach((u) => { x += P[u * 3]; y += P[u * 3 + 1]; z += P[u * 3 + 2]; });
+        const k = nb[v].size;
+        Q[v * 3] = P[v * 3] + f * (x / k - P[v * 3]); Q[v * 3 + 1] = P[v * 3 + 1] + f * (y / k - P[v * 3 + 1]); Q[v * 3 + 2] = P[v * 3 + 2] + f * (z / k - P[v * 3 + 2]);
+      }
+      P.set(Q);
+    };
+    for (let it = 0; it < iters; it++) { pass(0.6); pass(-0.62); }
+    for (let i = 0; i < n; i++) { const v = weld[i]; pos.setXYZ(i, P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); }
+    pos.needsUpdate = true; g.computeVertexNormals();
+  }
+
+  // the base bodies are athletic: arms are pulled toward the bone axis so the sleeves look like a normal jacket
+  function thinArms(g, mesh) {
+    const sk = mesh.skeleton, m = new THREE.Matrix4(), P = {};
+    sk.bones.forEach((b, i) => { m.copy(sk.boneInverses[i]).invert(); P[b.name] = new THREE.Vector3().setFromMatrixPosition(m); });
+    const ua = P.upperarm_l, hand = P.hand_l, pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), ax = Math.abs(x), y = pos.getY(i), z = pos.getZ(i);
+      if (ax < ua.x - 0.02 || ax > hand.x - 0.01 || Math.abs(y - ua.y) > 0.16) continue;
+      const k = Math.min(1, (ax - (ua.x - 0.02)) / 0.08), f = 1 - 0.2 * k;
+      pos.setY(i, ua.y + (y - ua.y) * f); pos.setZ(i, ua.z + (z - ua.z) * f);
+    }
+  }
+  function prepareBody(mesh) {
+    const g = mesh.geometry, pos = g.attributes.position, n = pos.count, lm = landmarks(mesh);
+    const reg = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const y = pos.getY(i), ax = Math.abs(pos.getX(i)); reg[i] = isSkin(lm, pos.getX(i), y) ? 0 : (y < lm.legs - 0.05 && y > lm.ankle && ax < 0.3 ? 1.7 : 1); }
+    g.setAttribute('region', new THREE.BufferAttribute(reg, 1));
+    thinArms(g, mesh); smoothCloth(g, lm, 40);
+    // the clothing cut is computed on the smoothed surface (smoothing slides vertices, a cut on the old layout was jagged)
+    const bind = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { bind[i * 3] = pos.getX(i); bind[i * 3 + 1] = pos.getY(i); bind[i * 3 + 2] = pos.getZ(i); }
+    g.setAttribute('bindp', new THREE.BufferAttribute(bind, 3));
+    mesh.userData.lm = lm;
+  }
+
+  const lin = (c) => new THREE.Color(c).convertSRGBToLinear();
+  function dressMaterial(src, lm) {
+    const m = src.clone();
+    m.userData.u = {
+      uJacket: { value: lin(0x2b3442) }, uShirt: { value: lin(0xf2f4f7) }, uPants: { value: lin(0x272c35) }, uShoe: { value: lin(0x1b1715) },
+      uTie: { value: lin(0x7a1f2b) }, uHasTie: { value: 0 }, uSkin: { value: new THREE.Color(1, 1, 1) },
+      uLm: { value: new THREE.Vector4(lm.neck, lm.wrist, lm.hem, lm.ankle) }, uLm2: { value: new THREE.Vector3(lm.vb, lm.front, lm.legs) },
+    };
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, m.userData.u);
+      sh.vertexShader = 'attribute float region;\nattribute vec3 bindp;\nvarying float vReg;\nvarying vec3 vBind;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        `#include <begin_vertex>
+         vReg = region; vBind = bindp;
+         transformed += normal * (region * 0.012);`);
+      sh.fragmentShader = `varying float vReg;
+varying vec3 vBind;
+uniform vec3 uJacket, uShirt, uPants, uShoe, uTie, uSkin;
+uniform float uHasTie;
+uniform vec4 uLm;
+uniform vec3 uLm2;
+float clothPart() {
+  // 0 skin, 1 jacket, 2 shirt, 3 trousers, 4 shoes, 5 tie, 6 lapel edge
+  vec3 b = vBind; float ax = abs(b.x);
+  if (ax > uLm.y) return 0.0;
+  if (b.y > uLm.x + 0.035 && ax < 0.14) return 0.0;
+  if (ax > uLm.y - 0.035) return 2.0;                                   // shirt cuff
+  if (b.y > uLm.x - 0.025 && ax < 0.075 + (b.y - uLm.x) * 0.3) return 2.0;  // collar
+  if (b.y < uLm.w) return 4.0;
+  if (b.y < uLm.z && ax < 0.3) return 3.0;
+  float vb = uLm2.x, open = min((b.y - vb) * 0.3, 0.105);
+  if (b.y < vb && ax < 0.3) {
+    // the jacket tails: open in front below the button, closed at the back and sides
+    if (b.z > uLm2.y - 0.02 && ax < (vb - b.y) * 0.55 + 0.004) return 3.0;
+    if (b.y < uLm2.z - 0.04 && ax < 0.07) return 3.0;
+  }
+  if (b.z > uLm2.y && ax < 0.012 && b.y < vb && b.y > vb - 0.025) return 7.0;   // button
+  if (b.z > uLm2.y && b.y > vb && ax < open) {
+    float tw = 0.016 + (uLm.x - b.y) * 0.06;
+    if (uHasTie > 0.5 && ax < tw) return 5.0;
+    return 2.0;
+  }
+  if (b.z > uLm2.y && b.y > vb - 0.02 && ax < open + 0.013 && ax < 0.2) return 6.0;
+  return 1.0;
+}
+` + sh.fragmentShader
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          float fr = clothPart();
+          if (fr > 0.5) {
+            vec3 cc = fr > 6.5 ? uJacket * 0.45 : fr > 5.5 ? uJacket * 0.72 : fr > 4.5 ? uTie : fr > 3.5 ? uShoe : fr > 2.5 ? uPants : fr > 1.5 ? uShirt : uJacket;
+            diffuseColor.rgb = cc;
+          } else diffuseColor.rgb *= uSkin;`)
+        .replace('#include <normal_fragment_maps>', 'if (fr < 0.5) {\n#include <normal_fragment_maps>\n}')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (fr > 0.5) roughnessFactor = fr > 3.5 && fr < 4.5 ? 0.4 : 0.85;');
+    };
+    m.customProgramCacheKey = () => 'hum-dress';
+    // any copy of the material (the Dash fades floors by cloning materials) keeps the clothes
+    const base = THREE.MeshStandardMaterial.prototype.clone;
+    m.clone = function () { const c = base.call(this); c.onBeforeCompile = this.onBeforeCompile; c.customProgramCacheKey = this.customProgramCacheKey; c.userData.u = this.userData.u; c.clone = this.clone; return c; };
+    return m;
+  }
+
+  function loadGLB(L, url) { return new Promise((res, rej) => L.load(url, res, undefined, rej)); }
+
+  H.load = function (base, cb, ver) {
+    if (H.promise) { H.promise.then(cb); return H.promise; }
+    H.base = base; const q = ver ? '?v=' + ver : '';
+    if (!window.THREE || !THREE.GLTFLoader || !THREE.SkeletonUtils) { H.failed = true; cb && cb(false); return (H.promise = Promise.resolve(false)); }
+    const L = new THREE.GLTFLoader();
+    H.promise = Promise.all([
+      loadGLB(L, base + 'anims.glb' + q), loadGLB(L, base + 'body_m.glb' + q), loadGLB(L, base + 'body_f.glb' + q),
+      ...HAIRS.map((h) => loadGLB(L, base + 'hair_' + h + '.glb' + q)),
+    ]).then(([an, bm, bf, ...hs]) => {
+      an.animations.forEach((c) => { H.clips[c.name] = c; });
+      [['M', bm], ['F', bf]].forEach(([k, g]) => {
+        g.scene.traverse((o) => {
+          if (o.isSkinnedMesh && o.material && /Superhero/i.test(o.material.name)) { prepareBody(o); o.userData.body = true; }
+        });
+        H.bodies[k] = g.scene;
+      });
+      HAIRS.forEach((h, i) => { let mesh = null; hs[i].scene.updateMatrixWorld(true); hs[i].scene.traverse((o) => { if (o.isMesh && !mesh) mesh = o; }); H.hairs[h] = mesh; });
+      H.ready = true; cb && cb(true); return true;
+    }).catch((e) => { console.warn('HUM load', e); H.failed = true; cb && cb(false); return false; });
+    return H.promise;
+  };
+
+  const tmpM = new THREE.Matrix4();
+  // look: {gender:'F'|'M', skin, hair, shirt (jacket colour), hs, beard, tie}
+  H.make = function (look, mode) {
+    const female = look.gender === 'F';
+    const root = THREE.SkeletonUtils.clone(H.bodies[female ? 'F' : 'M']);
+    let body = null, head = null; const bones = {};
+    root.traverse((o) => {
+      if (o.isBone) bones[o.name] = o;
+      if (o.isMesh) {
+        o.frustumCulled = false; o.castShadow = false; o.receiveShadow = false;
+        if (o.userData.body) { body = o; o.material = dressMaterial(o.material, o.userData.lm); }
+        else if (o.material && /Hair/i.test(o.material.name)) { o.material = o.material.clone(); o.material.color = lin(look.hair != null ? look.hair : 0x2a2018); }
+      }
+    });
+    head = bones.Head;
+    const u = body.material.userData.u;
+    if (look.shirt != null) u.uJacket.value.copy(lin(look.shirt));
+    if (look.pants != null) u.uPants.value.copy(lin(look.pants));
+    if (look.inner != null) u.uShirt.value.copy(lin(look.inner));
+    if (look.tieColor != null) u.uTie.value.copy(lin(look.tieColor));
+    u.uHasTie.value = look.tie ? 1 : 0;
+    if (look.skinTint != null) u.uSkin.value.copy(lin(look.skinTint));
+    if (look.skinMul) u.uSkin.value.setRGB(look.skinMul[0], look.skinMul[1], look.skinMul[2]);
+    // hair (static meshes modelled in bind pose) follow the Head bone
+    root.updateMatrixWorld(true);
+    const addHair = (id, color) => {
+      const src = H.hairs[id]; if (!src || !head) return;
+      const mat = src.material.clone(); if (color != null) mat.color = lin(color);
+      let m;
+      if (src.isSkinnedMesh) {
+        // skinned hair (long, buns…): its joints are re-pointed to this body's skeleton by bone name
+        const ck = 'g' + (female ? 'F' : 'M');
+        if (!src.userData[ck]) {
+          const g = src.geometry.clone(), si = g.attributes.skinIndex, names = src.skeleton.bones.map((b) => b.name);
+          const map = names.map((nm) => Math.max(0, body.skeleton.bones.findIndex((b) => b.name === nm)));
+          const arr = new Uint16Array(si.count * 4);
+          for (let i = 0; i < si.count; i++) { arr[i * 4] = map[si.getX(i)]; arr[i * 4 + 1] = map[si.getY(i)]; arr[i * 4 + 2] = map[si.getZ(i)]; arr[i * 4 + 3] = map[si.getW(i)]; }
+          g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(arr, 4));
+          src.userData[ck] = g;
+        }
+        m = new THREE.SkinnedMesh(src.userData[ck], mat);
+        body.parent.add(m); m.bind(body.skeleton, body.bindMatrix);
+      } else {
+        m = new THREE.Mesh(src.geometry, mat);
+        tmpM.copy(head.matrixWorld).invert().multiply(body.matrixWorld).multiply(src.matrixWorld);
+        m.matrix.copy(tmpM); m.matrix.decompose(m.position, m.quaternion, m.scale);
+        head.add(m);
+      }
+      m.frustumCulled = false; m.castShadow = false;
+    };
+    if (look.hs) addHair(look.hs, look.hair);
+    if (look.beard && !female) addHair('beard', look.hair);
+    const mixer = new THREE.AnimationMixer(root);
+    const p = { g: root, head, bones, mixer, body, action: null, mode: null, typing: false, t: Math.random() * 10 };
+    p.setMode = (md) => {
+      if (p.mode === md) return; p.mode = md;
+      const name = { stand: 'Idle_Loop', talk: 'Idle_Talking_Loop', sit: 'Sitting_Idle_Loop', sittalk: 'Sitting_Talking_Loop', walk: 'Walk_Formal_Loop', type: 'Sitting_Idle_Loop' }[md] || 'Idle_Loop';
+      p.typing = md === 'type';
+      const a = mixer.clipAction(H.clips[name]); a.reset(); a.time = Math.random() * H.clips[name].duration; a.timeScale = md === 'walk' ? (p.walkRate || 1.15) : 1;
+      if (p.action && p.action !== a) { a.play(); p.action.crossFadeTo(a, 0.25, false); } else a.play();
+      p.action = a;
+    };
+    p.setMode(mode || 'stand');
+    H.list.push(p);
+    return p;
+  };
+
+  // typing: upper arms hang a little forward, forearms point to the keyboard (aimed in the character's own space,
+  // so it does not depend on the bone axes), hands bob slightly
+  const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vD = new THREE.Vector3(), qa = new THREE.Quaternion(), qp = new THREE.Quaternion(), qi = new THREE.Quaternion();
+  function aim(bone, child, dirLocal, root) {
+    child.updateWorldMatrix(true, false);
+    vA.setFromMatrixPosition(bone.matrixWorld); vB.setFromMatrixPosition(child.matrixWorld);
+    vB.sub(vA).normalize();
+    vD.copy(dirLocal).transformDirection(root.matrixWorld);
+    qa.setFromUnitVectors(vB, vD);
+    bone.getWorldQuaternion(qp);
+    qp.premultiply(qa);
+    bone.parent.getWorldQuaternion(qi); qi.invert();
+    bone.quaternion.copy(qi.multiply(qp));
+  }
+  const DUA = new THREE.Vector3(), DLA = new THREE.Vector3();
+  function typingPose(p, t) {
+    const b = p.bones;
+    [['l', 1], ['r', -1]].forEach(([s, sg]) => {
+      const ua = b['upperarm_' + s], la = b['lowerarm_' + s], h = b['hand_' + s];
+      if (!ua || !la || !h) return;
+      const ph = t * 8 + (s === 'l' ? 0 : 1.9);
+      DUA.set(sg * 0.22, -1, 0.42).normalize(); aim(ua, la, DUA, p.g);
+      DLA.set(-sg * 0.28, 0.05 + Math.max(0, Math.sin(ph)) * 0.05, 1).normalize(); aim(la, h, DLA, p.g);
+    });
+  }
+
+  // only people in the scene and visible are animated; people that left the scene for good are forgotten
+  function shown(o) { let v = true; for (; o; o = o.parent) { if (!o.visible) v = false; if (o.isScene) return v ? 1 : 2; } return 0; }
+  H.update = function (dt) {
+    for (let i = H.list.length - 1; i >= 0; i--) {
+      const p = H.list[i], st = shown(p.g);
+      if (st === 0) { p.det = (p.det || 0) + dt; if (p.det > 4) { H.list.splice(i, 1); p.mixer.stopAllAction(); p.mixer.uncacheRoot(p.g); } continue; }
+      p.det = 0; if (st === 2) continue;
+      p.t += dt; p.mixer.update(dt);
+      if (p.typing) typingPose(p, p.t);
+    }
+  };
+  H.dispose = function (p) {
+    const i = H.list.indexOf(p); if (i >= 0) H.list.splice(i, 1);
+    p.mixer.stopAllAction(); p.mixer.uncacheRoot(p.g);
+    p.g.traverse((o) => { if (o.isMesh && o.material && o.material.userData && o.material.userData.u) o.material.dispose(); });
+  };
+})();

@@ -1,0 +1,4 @@
+Pessoas do Dash 3D (corpos, cabelos e animações)
+Quaternius — Universal Base Characters (Standard) e Universal Animation Library (Standard)
+https://quaternius.com — licença CC0 1.0 (domínio público). Crédito opcional, mantido por cortesia.
+Os corpos são vestidos pelo painel (paletó, camisa, calça e sapatos) em people/human.js; ninguém aparece sem roupa.

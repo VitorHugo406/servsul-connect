@@ -518,6 +518,7 @@ Sala Executiva;10;26/10/2026;09:00;10:00;Alinhamento do DP;Marina;6</code>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="people/GLTFLoader.js?v=1"></script><script src="people/SkeletonUtils.js?v=1"></script><script src="people/human.js?v=1"></script>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script type="text/plain" id="lib-jspdf">/** @license
  *
@@ -1609,6 +1610,7 @@ function addPerson(parent,e,lx,lz,wx,wz,withDesk,dT){
   const pT={kind:'person',id:e._i,tipT:e.nome||'Colaborador',tipS:(e.cargo||e.depto)+' · clique para ver os dados',foot:{type:'ring',x:wx,z:wz+.3,r:1.25}};
   regMeshes(pr.pick,pT,DPICK);
   PERS.set(e._i,{e,dept:null,rec:false,tag:null,x:wx,z:wz,head:pr.head,ph:(h%628)/100,pg,model:pr.g,picks:pr.pick,pT});
+  if(pr.setMode)pr.setMode('type');
   ANIM.push(pr.head);pr.head.userData.ph=(h%628)/100;
 }
 function bakeFurniture(parent,dT){
@@ -1626,7 +1628,7 @@ function rebuildPerson(id){
   P.pg.remove(P.model);P.model.traverse(o=>{if(o.isMesh&&o.geometry.userData.baked)o.geometry.dispose()});dropTag(P);
   DPICK=DPICK.filter(o=>!P.picks.includes(o));
   const ai=ANIM.indexOf(P.head);if(ai>=0)ANIM.splice(ai,1);
-  const pr=makePerson(lookOf(e));
+  const pr=makePerson(lookOf(e));if(pr.setMode)pr.setMode('type');
   P.pg.add(pr.g);regMeshes(pr.pick,P.pT,DPICK);ANIM.push(pr.head);pr.head.userData.ph=P.ph;
   P.model=pr.g;P.head=pr.head;P.picks=pr.pick;applyLabelVis();
   return true;
@@ -1713,7 +1715,7 @@ function lowFloor(j,fy,ES){
   const add=(gg,col,x,y,z,o)=>vAdd(B,gg,col,x,y,z,o);
   /* os mesmos modelos do andar ativo (pessoas, cadeiras, mesas): o andar não muda de aparência quando vira o ativo */
   const holder=new THREE.Group();
-  const realPerson=(look,x,y,z,ry)=>{const pr=makePerson(look),pg=new THREE.Group();pg.add(pr.g);pg.position.set(x,y,z);pg.rotation.y=ry||0;holder.add(pg)};
+  const realPerson=(look,x,y,z,ry)=>{NOHUM++;let pr;try{pr=makePerson(look)}finally{NOHUM--}const pg=new THREE.Group();pg.add(pr.g);pg.position.set(x,y,z);pg.rotation.y=ry||0;holder.add(pg)};
   const realChair=(x,z,col,ry)=>{const c=makeChair(col);c.position.set(x,fy,z);c.rotation.y=ry||0;holder.add(c)};
   const realDesk=(x,z)=>{const d=makeDesk();d.position.set(x,fy,z+1.15);holder.add(d)};
   const look=e=>{try{return lookOf(e)}catch(_){return {}}};
@@ -1898,7 +1900,7 @@ function buildReception(){
   if(emp){addPerson(g,emp,0,-.2,bx,bz-.2,false,rT);{const Pr=PERS.get(emp._i);Pr.pT.ek='rec';Pr.rec=true}}
   else{
     const pr=makePerson({gender:'F',skin:SKIN[1],hair:HAIR[1],shirt:'#FF6A1A',hs:11,headset:true,glasses:false,beard:false}),pg=new THREE.Group();
-    pg.position.set(0,0,-.2);pg.add(pr.g);pg.add(makeChair('#2B3140'));g.add(pg);regMeshes(pr.pick,rT,DPICK);ANIM.push(pr.head);pr.head.userData.ph=1.3;
+    pg.position.set(0,0,-.2);pg.add(pr.g);if(pr.setMode)pr.setMode('type');pg.add(makeChair('#2B3140'));g.add(pg);regMeshes(pr.pick,rT,DPICK);ANIM.push(pr.head);pr.head.userData.ph=1.3;
   }
 }
 /* modelos de sala: o layout muda conforme o nº de cadeiras */
@@ -1997,7 +1999,7 @@ function applyClock(force){
         let n=Math.max(Math.round(st.cur.n||0),mc);if(!n&&ROOMSRC==='exemplo')n=Math.min(room.cap||5,5);n=clamp(n,0,S);
         for(let k=mc;k<n;k++){
           const s=seats[Math.floor(k*S/n)],h=hash(room.name+k+(st.cur.assunto||''));
-          const pr=makePerson(autoLook(h,null));
+          const pr=makePerson(autoLook(h,null));if(pr.setMode)pr.setMode(k%2?'sittalk':'sit');
           pr.g.position.set(R.cx+s.x,0,R.cz+s.z);pr.g.rotation.y=s.ry;
           pr.g.traverse(o=>{if(o.isMesh){o.userData.t=R.t;DPICK.push(o);R.occM.push(o)}});
           pr.head.userData.ph=(h%628)/100;ANIM.push(pr.head);R.occH.push(pr.head);R.occ.add(pr.g);
@@ -2672,13 +2674,15 @@ function ambTick(dt,t){
   }
   const allow=p<8;
   for(const q of AMB.peds){
-    if(q.idle){q.w.g.position.y=Math.sin(t*1.3+q.ph)*.012;continue}
+    if(q.idle){if(q.w.setMode)q.w.setMode('stand');else q.w.g.position.y=Math.sin(t*1.3+q.ph)*.012;continue}
     let go=true;
     if(!allow)for(const c of AMB.xc){const e=q.dir>0?c-CRW/2-.2:c+CRW/2+.2,d=(e-q.x)*q.dir;if(d>=0&&d<.9){go=false;break}}
     const pr=q.w.parts;
     if(go){q.d+=q.sp*dt;q.x+=q.dir*q.sp*dt;if(Math.abs(q.x)>175)q.x=-Math.sign(q.x)*175*.98;
       const sw=Math.sin(q.d*3.2)*.62;if(pr.legL){pr.legL.rotation.x=sw;pr.legR.rotation.x=-sw;pr.armL.rotation.x=-sw*.8;pr.armR.rotation.x=sw*.8}
-      q.grp.position.set(q.x,AMB.g+Math.abs(Math.sin(q.d*3.2))*.05,q.z||q.grp.position.z)}
+      if(q.w.setMode)q.w.setMode('walk');
+      q.grp.position.set(q.x,AMB.g+(q.w.hum?0:Math.abs(Math.sin(q.d*3.2))*.05),q.z||q.grp.position.z)}
+    else if(q.w.setMode)q.w.setMode('stand');
     else if(pr.legL){pr.legL.rotation.x=pr.legR.rotation.x=pr.armL.rotation.x=pr.armR.rotation.x=0}
   }
 }
@@ -3867,7 +3871,7 @@ function frame(now){
   if(!REDUCED)for(const hd of ANIM){const p=hd.userData.ph||0;hd.rotation.y=Math.sin(t*.7+p)*.3;hd.rotation.x=Math.sin(t*1.1+p)*.05}
   for(const R of RM){if(!R)continue;for(const b of R.bars){b.scale.y+=(b.userData.tgt-b.scale.y)*.12;b.position.y=1.28+b.scale.y/2}}
   if(hoverRing.visible)hoverRing.material.opacity=.7+Math.sin(t*5)*.25;
-  {const dt=Math.min(.1,Math.max(0,(now-(frame.l||now))/1000));frame.l=now;walkTick(dt,t);lowTick(dt,t);cupTick(t);leavesTick(t);partTick(t);elevTick();ambTick(dt,t)}
+  {const dt=Math.min(.1,Math.max(0,(now-(frame.l||now))/1000));frame.l=now;walkTick(dt,t);if(window.HUM&&HUM.ready)HUM.update(REDUCED?0:dt);lowTick(dt,t);cupTick(t);leavesTick(t);partTick(t);elevTick();ambTick(dt,t)}
   {const n=frame.n=(frame.n||0)+1;
     /* as sombras só são redesenhadas quando algo anda (pessoas caminhando, câmera em movimento) ou de tempos em tempos */
     const moving=WALK.some(k=>!k.idle)||!!tw||EDIT||FP.on;
@@ -5096,7 +5100,32 @@ function makePerson0(o,opt){
   if(o.lead>0)head.add(leadBadge(o.lead,pick));
   return {g,head,pick,parts};
 }
+/* ===== pessoas realistas (people/human.js: corpos e animações Quaternius CC0, vestidos com paletó, camisa, calça e sapatos) =====
+   valem só no andar ativo e nas pessoas que andam; os andares de baixo/cima continuam com o boneco leve (NOHUM) */
+let NOHUM=0;
+const HUM_S=1.887,HUM_V='1';
+const HUM_HAIR={10:'long',13:'long',14:'long',16:'long',11:'buns',12:'buns',15:'buns',17:'buns',20:'buzzed',23:'buzzed',26:'buzzed',27:'buzzed',21:'simpleparted',22:'simpleparted',24:'simpleparted',25:'simpleparted',28:'simpleparted'};
+const HUM_HIT=typeof THREE!=='undefined'?new THREE.MeshBasicMaterial({visible:false}):null;
+function humOn(){return !NOHUM&&window.HUM&&HUM.ready}
+function hexN(c){const n=parseInt(String(c||'#888888').replace('#',''),16);return isNaN(n)?0x888888:n}
+function humSkinMul(c){const n=hexN(c),b=[200,150,124];return [(n>>16&255)/b[0],(n>>8&255)/b[1],(n&255)/b[2]].map(v=>Math.pow(Math.min(1.3,v),2.2))}
+function makeHuman(o,opt){
+  opt=opt||{};const stand=!!opt.stand,F=o.gender==='F';
+  const jacket=o.lead===3?'#1E2433':o.lead===2?'#2F3A55':shade(o.shirt||'#4B5563',F?.62:.5);
+  const tie=o.lead===3?'#7A1220':o.lead===2?'#1D3F8F':'#12A072';
+  const p=HUM.make({gender:F?'F':'M',hs:HUM_HAIR[o.hs]||(F?'long':'simpleparted'),hair:hexN(o.hair),beard:!F&&!!o.beard,shirt:hexN(jacket),
+    inner:F?0xE6E1DA:0xE4E8EE,pants:F?0x2A2F3D:0x262B35,tie:!!o.tie,tieColor:hexN(tie),skinMul:humSkinMul(o.skin)},stand?'stand':'sit');
+  const g=new THREE.Group();p.g.scale.setScalar(HUM_S);
+  if(stand)p.g.position.set(0,.06,0);else p.g.position.set(0,-.04,.62);   /* sentado: o quadril fica onde o boneco antigo sentava (y .98, joelhos à frente) */
+  g.add(p.g);
+  if(ENV)p.g.traverse(m=>{if(m.isMesh&&m.material){m.material.envMap=ENV;m.material.envMapIntensity=m.material.userData.u?.8:.6}});   /* mesma luz ambiente dos móveis */
+  const head=new THREE.Group();head.scale.setScalar(.5);head.position.set(0,stand?3.12:2.36,stand?.03:.31);g.add(head);   /* âncora da cabeça: insígnia de liderança */
+  const hb=new THREE.Mesh(gk('humhit'+(stand?1:0),()=>stand?new THREE.BoxGeometry(1.1,3.4,.8).translate(0,1.7,0):new THREE.BoxGeometry(1.1,2.7,1.5).translate(0,1.35,.35)),HUM_HIT);g.add(hb);
+  if(o.lead>0)head.add(leadBadge(o.lead,[]));
+  return {g,head,pick:[hb],parts:{},hum:p,setMode:m=>p.setMode(m)};
+}
 function makePerson(o,opt){
+  if(humOn())try{return makeHuman(o,opt)}catch(e){console.warn('pessoa realista',e)}
   const od=DETV;DETV=.44;let r;try{r=makePerson0(o,opt)}finally{DETV=od}
   const ps=Object.values(r.parts||{});
   r.g.traverse(m=>{if(m.isMesh&&m.material&&m.material.transparent&&m.material.color&&m.material.color.getHex()===0xF29AA6)m.visible=false});
@@ -6078,11 +6107,11 @@ function walkTick(dt,t){
   const eg=WALK.some(k=>k.el)?elevGeom():null;
   for(let i=WALK.length-1;i>=0;i--){
     const k=WALK[i];
-    if(k.idle){k.w.g.position.y=Math.sin(t*1.4+k.ph)*.012;continue}
-    if(k.d>=k.L){k.hold-=dt;if(k.hold<=0){WALK.splice(i,1);const dn=k.done;if(dn)dn(k);else disposeWalker(k)}continue}
+    if(k.idle){if(!k.w.hum)k.w.g.position.y=Math.sin(t*1.4+k.ph)*.012;continue}
+    if(k.d>=k.L){if(k.w.setMode)k.w.setMode('stand');k.hold-=dt;if(k.hold<=0){WALK.splice(i,1);const dn=k.done;if(dn)dn(k);else disposeWalker(k)}continue}
     k.d=Math.min(k.L,k.d+k.sp*dt);
     const s=k.seg.find(q=>k.d<=q.s+q.l+1e-6)||k.seg[k.seg.length-1],u=s.l?clamp((k.d-s.s)/s.l,0,1):1,x=s.a.x+(s.b.x-s.a.x)*u,z=s.a.z+(s.b.z-s.a.z)*u;
-    k.grp.position.set(x,Math.abs(Math.sin(k.d*3.2))*.05,z);
+    k.grp.position.set(x,k.w.hum?0:Math.abs(Math.sin(k.d*3.2))*.05,z);if(k.w.setMode)k.w.setMode('walk');
     if(s.l>.01){const ta=Math.atan2(s.b.x-s.a.x,s.b.z-s.a.z);let da=ta-k.ry;da=Math.atan2(Math.sin(da),Math.cos(da));k.ry+=da*Math.min(1,dt*9);k.grp.rotation.y=k.ry}
     const sw=Math.sin(k.d*3.2)*.62,pr=k.w.parts;if(pr.legL){pr.legL.rotation.x=sw;pr.legR.rotation.x=-sw;pr.armL.rotation.x=-sw*.8;pr.armR.rotation.x=sw*.8}
     if(k.P){k.P.cx=x;k.P.cz=z;k.P.cy=0}
@@ -6091,6 +6120,7 @@ function walkTick(dt,t){
   }
 }
 function walkerIdle(k,x,z,ry){
+  if(k.w.setMode)k.w.setMode('stand');
   const pr=k.w.parts;if(pr.legL){pr.legL.rotation.x=pr.legR.rotation.x=pr.armL.rotation.x=pr.armR.rotation.x=0}
   k.grp.position.set(x,0,z);k.grp.rotation.y=ry;k.idle=true;if(!WALK.includes(k))WALK.push(k);
 }
@@ -6277,7 +6307,7 @@ function meetPlace(P,slot){
 function meetArrive(w,imm){
   const {e,mt,slot}=w,wait=!!mt.wait;
   const pT={kind:'person',id:e._i,tipT:e.nome||'Colaborador',tipS:(e.cargo||e.depto)+(wait?' · aguardando reunião no sofá':' · em reunião'),foot:{type:'ring',x:slot.x,z:slot.z+.3,r:1.25}};
-  const pr=makePerson(lookOf(e)),pg=new THREE.Group();pg.add(pr.g);pg.position.set(slot.x,slot.y||0,slot.z);pg.rotation.y=slot.ry||0;dyn.add(pg);
+  const pr=makePerson(lookOf(e)),pg=new THREE.Group();pg.add(pr.g);pg.position.set(slot.x,slot.y||0,slot.z);pg.rotation.y=slot.ry||0;dyn.add(pg);if(pr.setMode&&!wait)pr.setMode(e._i%2?'sittalk':'sit');
   regMeshes(pr.pick,pT,DPICK);ANIM.push(pr.head);pr.head.userData.ph=(e._i%6);
   const P={e,dept:null,rec:false,caf:true,meet:true,mwait:wait,mkey:mt.key,mri:mt.ri,slot,x:slot.x,z:slot.z,head:pr.head,ph:e._i%6,pg,model:pr.g,picks:pr.pick,pT,lead:lookOf(e).lead,cx:slot.x,cz:slot.z,cy:slot.y||0};
   PERS.set(e._i,P);MEETP.set(e._i,P);
@@ -7058,6 +7088,7 @@ async function convStart(src){
 /* =================== INÍCIO =================== */
 function fail(msg){const m=$('#msg3d');m.hidden=false;m.textContent=msg}
 async function boot(){
+  const humP=(window.HUM&&!/[?&]bonecos=0/.test(location.search))?HUM.load('people/',null,HUM_V):Promise.resolve(false);
   if(!EWVX&&!load()){EMPS=makeSample();ROOMS=sampleRooms();SOURCE='exemplo';ROOMSRC='exemplo';HAS=SAMPLE_HAS}
   loadCfg();applyTheme(false);initClock();recalc();if(EWVX)ewvCfg();ensureCfg();if(EWVX)ewvSeats();clockUI();railUI();loadSrcs();
   ewvProgress(60,'Montando o prédio e o entorno…');await ewvYield();
@@ -7078,7 +7109,8 @@ async function boot(){
   new ResizeObserver(resize).observe(stageEl);resize();
   Object.assign(cam,overviewCam());cam.sx=0;cam.sy=0;
   ewvProgress(90,'Posicionando as pessoas nos andares…');await ewvYield();
-  buildWorld();ewvProgress(97,'Quase pronto…');greet();chipsUI();
+  await Promise.race([humP,new Promise(r=>setTimeout(r,9000))]);   /* pessoas realistas: espera os modelos (se demorarem, entra o boneco leve) */
+  buildWorld();if(window.HUM&&!HUM.ready)humP.then(ok=>{if(ok){cancelAnimationFrame(rbT);rbT=requestAnimationFrame(()=>{if(!FTR)buildWorld()})}});ewvProgress(97,'Quase pronto…');greet();chipsUI();
   fpInit();requestAnimationFrame(frame);srcUI();apiSchedule();bootRefresh();
   window.__dp={THEME,focusOn,cam,PERS,fadeSwitch,setEdit,addExtra,EG,apiRun,ingest,get SRCS(){return SRCS},scr:(x,z)=>{const v=new THREE.Vector3(x,0,z).project(camera),r=cv.getBoundingClientRect();return {x:r.left+(v.x+1)/2*r.width,y:r.top+(1-v.y)/2*r.height}},get CFG(){return CFG},get CUR(){return CUR},get fail(){return !OK},get EMPS(){return EMPS},THEME,applyTheme,applyWallTex,buildWorld,elevTrip,elevOpen,saveCfg,applyTheme,lunchSync,apiSchedule,refreshSrc,autoTick};
 }
