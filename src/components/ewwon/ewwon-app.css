@@ -727,3 +727,4 @@ html body .ew .ewx-ment::-webkit-scrollbar-thumb { background: color-mix(in srgb
 .ewx-selbar i { width: 1px; height: 18px; background: rgba(255,255,255,.22); }
 @keyframes ewxSel { from { opacity: 0; transform: translate(-50%, -90%) scale(.96); } }
 .ewx-selbar.below { animation: none; }
+.ew .views { isolation: isolate; } /* Christmas snow (Snowfall, z-index -1) sits behind the Início cards */

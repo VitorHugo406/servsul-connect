@@ -33,3 +33,19 @@
   .ewl-wordmark.ewl-anim { animation: none; clip-path: none; }
   .ewl-msg, .ewl-bar { animation: none; opacity: 1; transform: none; }
 }
+
+/* Christmas loader (ewl-xmas, src/lib/season.ts: 1–25 Dec): night-blue sky, snow (Snowfall), Santa hat on the logo,
+   snow piling up at the bottom, warm red glow and a candy-cane progress bar. Only transform/opacity animate. */
+.ewl-screen.ewl-xmas { background: radial-gradient(circle at 50% 38%, #17305a 0%, #0b1a33 45%, #050b17 100%); overflow: hidden; }
+.ewl-xmas .ewl-glow { background: radial-gradient(circle, rgba(255, 90, 100, .2), rgba(80, 200, 140, .08) 45%, transparent 66%); }
+.ewl-hat { position: absolute; width: 58%; right: -20%; top: -36%; transform-origin: 30% 90%; opacity: 0;
+  animation: ewl-hat-drop .7s cubic-bezier(.3, 1.45, .5, 1) calc(1.35s - var(--ewl-t, 0s)) forwards; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); }
+@keyframes ewl-hat-drop { 0% { opacity: 0; transform: translateY(-70px) rotate(-8deg); } 60% { opacity: 1; } 100% { opacity: 1; transform: translateY(0) rotate(14deg); } }
+.ewl-ground { position: absolute; left: -10%; right: -10%; bottom: -40px; height: 120px; border-radius: 50% 50% 0 0 / 70% 70% 0 0; z-index: -1;
+  background: linear-gradient(#f4f8ff, #c9d8ee); box-shadow: 0 -6px 30px rgba(255, 255, 255, .18);
+  transform-origin: bottom; transform: scaleY(.05); animation: ewl-pile 7s cubic-bezier(.2, .7, .3, 1) calc(.2s - var(--ewl-t, 0s)) forwards; }
+@keyframes ewl-pile { to { transform: scaleY(1); } }
+.ewl-xmas .ewl-greet { color: rgba(255, 255, 255, .72); letter-spacing: .04em; }
+.ewl-xmas .ewl-bar { background: rgba(255, 255, 255, .14); }
+.ewl-xmas .ewl-bar i { width: 55%; background: repeating-linear-gradient(-45deg, #e03344 0 6px, #fff 6px 12px); }
+@media (prefers-reduced-motion: reduce) { .ewl-hat { animation: none; opacity: 1; transform: rotate(14deg); } .ewl-ground { animation: none; transform: none; } }

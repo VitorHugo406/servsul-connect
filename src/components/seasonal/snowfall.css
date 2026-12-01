@@ -1,0 +1,16 @@
+/* Snowfall layer (Snowfall.tsx). Prefix snw- to avoid clashing with short global class names. */
+.snw { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; }
+.snw i {
+  position: absolute; top: -24px; display: block; border-radius: 50%; background: #fff; font-style: normal; line-height: 1;
+  box-shadow: 0 0 6px rgba(255, 255, 255, .55); animation-name: snw-fall; animation-timing-function: linear; animation-iteration-count: infinite;
+  will-change: transform;
+}
+.snw i.snw-star { background: none; box-shadow: none; color: #fff; text-shadow: 0 0 8px rgba(255, 255, 255, .6); width: auto !important; height: auto !important; }
+.snw-subtle i { box-shadow: none; background: hsl(var(--foreground) / .35); }
+html.dark .snw-subtle i, .ew .snw-subtle i { background: rgba(255, 255, 255, .75); }
+@keyframes snw-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(var(--snw-x, 20px), 55vh, 0) rotate(180deg); }
+  100% { transform: translate3d(0, 112vh, 0) rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) { .snw { display: none; } }

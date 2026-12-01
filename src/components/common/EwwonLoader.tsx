@@ -2,6 +2,8 @@
 // shape fills in and gently breathes while the app loads. Replaces every old
 // spinner/loading screen (mobile and desktop).
 import { useState } from 'react';
+import { currentSeason } from '@/lib/season';
+import { Snowfall } from '@/components/seasonal/Snowfall';
 import './ewwon-loader.css';
 
 // One clock for every loader on the page: when one loading screen replaces
@@ -37,17 +39,34 @@ export function EwwonLoader({ message, inline = false }: { message?: string; inl
   // read the shared clock ONCE per mounted loader: re-renders must not move the animation (it used to jump ahead on
   // every re-render while the app was booting, which looked like a stutter/restart)
   const [t] = useState(() => (inline ? 0 : elapsed()));
+  // Christmas (same dates as the launcher icon, src/lib/season.ts): night sky, falling snow, a Santa hat that drops on
+  // the logo, snow piling up at the bottom and a candy-cane bar — only on the full-screen loader
+  const [xmas] = useState(() => !inline && currentSeason() === 'natal');
   return (
-    <div className={'ewl-screen' + (inline ? ' inline' : '')} role="status" aria-live="polite" aria-label={message || 'Carregando'}
+    <div className={'ewl-screen' + (inline ? ' inline' : '') + (xmas ? ' ewl-xmas' : '')} role="status" aria-live="polite" aria-label={message || 'Carregando'}
       style={{ ['--ewl-t' as string]: `${t}s` }}>
+      {xmas ? <><Snowfall count={70} /><span className="ewl-ground" aria-hidden="true" /></> : null}
       <div className="ewl-stage">
         <EwwonLogo size={inline ? 64 : 104} t={t} />
+        {xmas ? <SantaHat /> : null}
         <span className="ewl-glow" />
       </div>
       <EwvonWordmark t={t} />
-      {message ? <p className="ewl-msg">{message}</p> : null}
+      {message ? <p className="ewl-msg">{message}</p> : xmas ? <p className="ewl-msg ewl-greet">Boas festas!</p> : null}
       <div className="ewl-bar"><i /></div>
     </div>
+  );
+}
+
+// Santa hat placed on the upper-right tip of the logo (drops in after the logo is drawn).
+function SantaHat() {
+  return (
+    <svg className="ewl-hat" viewBox="0 0 100 90" aria-hidden="true">
+      <path d="M14 66 C24 36 44 12 70 8 C82 6 90 14 92 26 C86 22 80 22 76 28 C70 40 72 56 74 66 Z" fill="#d62839" />
+      <path d="M48 20 C58 12 68 9 78 10" stroke="#ff6b78" strokeWidth="4" fill="none" strokeLinecap="round" opacity=".55" />
+      <rect x="6" y="60" width="78" height="18" rx="9" fill="#fff" />
+      <circle cx="90" cy="30" r="9" fill="#fff" />
+    </svg>
   );
 }
 

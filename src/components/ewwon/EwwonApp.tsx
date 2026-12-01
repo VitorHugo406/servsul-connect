@@ -27,6 +27,8 @@ import { WarRoomRing } from './WarRoomRing';
 import { EwwonPage, type PageSpec } from './pages';
 import { TicketsDesk } from './tickets';
 import { EwwonLoader } from '@/components/common/EwwonLoader';
+import { Snowfall } from '@/components/seasonal/Snowfall';
+import { currentSeason } from '@/lib/season';
 import { MsgBody, ImageViewer, previewText, ComposerMirror } from './msgbody';
 import { TasksSheet } from './tasksheet';
 import { appConfirm } from '@/lib/appDialog';
@@ -934,6 +936,7 @@ export default function EwwonApp() {
   // ------------------------------------------------------------ home animation
   const ringRef = useRef<SVGCircleElement>(null);
   const lineRef = useRef<SVGPathElement>(null);
+  const [xmasHome] = useState(() => currentSeason() === 'natal');
   const [anim, setAnim] = useState(0);
   // Início: refresh the dashboard numbers whenever the tab is opened (and every
   // minute while it stays open), without reloading the page.
@@ -1105,6 +1108,8 @@ export default function EwwonApp() {
         <div id="main" ref={mainRef}>
           <div id="scrim" ref={scrimRef} onClick={() => setOpen(false)} />
           <div className="views">
+            {/* Christmas (1–25 Dec): a few faint flakes behind the Início cards only */}
+            {xmasHome && tab === 0 ? <Snowfall subtle count={16} /> : null}
             {/* ---------------- Início ---------------- */}
             <section className={'view' + (tab === 0 ? ' on' : '')} id="v0">
               <h1 id="hi">{hello}</h1><p className="sub">Seu resumo de hoje</p>

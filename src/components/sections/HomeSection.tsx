@@ -1,3 +1,5 @@
+import { Snowfall } from '@/components/seasonal/Snowfall';
+import { currentSeason } from '@/lib/season';
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -66,6 +68,7 @@ function statusColorFor(name: string, index: number) {
 }
 
 export function HomeSection({ onNavigate }: HomeSectionProps) {
+  const [xmas] = useState(() => currentSeason() === 'natal');
   const { profile, sector } = useAuth();
   const { todayMessages } = useTodayMessages();
   const { announcements } = useAnnouncements();
@@ -171,7 +174,9 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
   ];
 
   return (
-    <div className="ewvon-home mx-auto w-full max-w-[1680px] space-y-4 p-3 sm:p-5 lg:p-6">
+    <div className="ewvon-home relative isolate mx-auto w-full max-w-[1680px] space-y-4 p-3 sm:p-5 lg:p-6">
+      {/* Christmas (1–25 Dec, src/lib/season.ts): a few faint flakes behind the cards */}
+      {xmas ? <Snowfall subtle count={22} /> : null}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
