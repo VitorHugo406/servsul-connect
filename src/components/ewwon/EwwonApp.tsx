@@ -6,6 +6,7 @@ import { PermissionGate, needsPermissionGate } from './permgate';
 import { StickerPicker, StickerMessage } from '@/components/common/Stickers';
 import { addFavorite, isSticker, parseSticker, stickerContent } from '@/lib/stickers';
 import { isSystemSender, AI_SENDER_ID } from '@/lib/systemSender';
+import { joinGroupByInvite, inviteErrorText, takeInviteParam } from '@/lib/groupInvite';
 import { CosmicBlob } from '@/components/common/CosmicBlob';
 import { GlobalBroadcastOrb } from '@/components/common/GlobalBroadcastOrb';
 import { isBroadcastLive, notifyBroadcastsChanged, useSystemBroadcasts, type SystemBroadcast } from '@/hooks/useSystemBroadcasts';
@@ -901,6 +902,19 @@ export default function EwwonApp() {
     if (qt === 'notices') setTab(2); else if (qt === 'birthdays') setTab(3);
     const k = new URLSearchParams(window.location.search).get('chat');
     if (k && boot.chats.some((c) => c.key === k)) { setTab(1); void openRoom(k); }
+    // group invite link: /?convite=<token> joins the group, reloads the chats and opens it
+    const inv = takeInviteParam();
+    if (inv) {
+      void joinGroupByInvite(inv).then(async (gid) => {
+        const key = 'group:' + gid;
+        const had = boot.chats.some((c) => c.key === key);
+        if (!had) await load();
+        // the reloaded chat list reaches stateRef on the next render
+        for (let i = 0; i < 30 && !stateRef.current.chats.some((c) => c.key === key); i++) await new Promise((r) => window.setTimeout(r, 100));
+        setTab(1); void openRoom(key);
+        toast(had ? 'Você já participa deste grupo' : 'Você entrou no grupo');
+      }, (e) => toast(inviteErrorText(e)));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boot]);
 
@@ -1783,7 +1797,7 @@ function GlobalSheet({ spec, api, close, statusClear, setStatusClear }: { spec: 
   if (spec.kind === 'add') {
     const c = api.cur;
     if (!c) return null;
-    const restP = Object.values(P).filter((p) => !p.sys && !c.mem.includes(p.id) && p.n.toLowerCase().includes(qq.toLowerCase()));
+    const restP = Object.values(P).filter((p) => !p.sys && p.id !== AI_SENDER_ID && !isSystemSender(p.id) && !c.mem.includes(p.id) && p.n.toLowerCase().includes(qq.toLowerCase()));
     return (
       <>
         <div className="gp" />

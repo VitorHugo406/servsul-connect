@@ -1,5 +1,7 @@
+import { joinGroupByInvite, inviteErrorText, takeInviteParam } from '@/lib/groupInvite';
 import { ModeTransitionHost } from '@/components/layout/ModeTransition';
-import { useState, useEffect, useMemo, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import { toast } from 'sonner';
 import { lazyWithRetry } from '@/lib/lazyRetry';
 import { SectionBoundary } from '@/components/common/SectionBoundary';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -255,6 +257,18 @@ const Index = () => {
   const handleCloseJoinDialog = () => { searchParams.delete('join'); setSearchParams(searchParams, { replace: true }); };
   const handleNavigateToTasks = () => handleSectionChange('tasks');
   const isMobile = useIsMobile(); const [isReady, setIsReady] = useState(false); const { profile, isAdmin, roles, canAccess } = useAuth();
+  // group invite link (/?convite=<token>) on the PC: join, then open the group in the chat
+  const inviteDone = useRef(false);
+  useEffect(() => {
+    if (isMobile || !profile?.id || inviteDone.current) return;
+    const tk = takeInviteParam(); if (!tk) return;
+    inviteDone.current = true;
+    void joinGroupByInvite(tk).then((gid) => {
+      try { sessionStorage.setItem('ewvon:open-group', gid); } catch { /* storage off */ }
+      toast.success('Você entrou no grupo');
+      navigate(sectionPaths.chat || '/chat', { replace: true }); setActiveSection('chat');
+    }, (e) => toast.error(inviteErrorText(e)));
+  }, [isMobile, profile?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const { plan: companyPlan, loading: planLoading } = useCompanyPlan(); const isSuperAdminUser = roles.some((r: any) => (r.role as string) === 'super_admin');
   const { showOnboarding, completeOnboarding } = useOnboarding(); const { showCelebration, closeCelebration, userName } = useBirthdayCelebration(); const { isAlarming, pendingWarRoomId, dismissAlarm } = useWarRoomAlarm();
   const handleOpenWarRoom = () => { handleSectionChange('war-room'); dismissAlarm(); };

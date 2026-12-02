@@ -733,3 +733,8 @@ html body .ew .ewx-ment::-webkit-scrollbar-thumb { background: color-mix(in srgb
 @keyframes ewxSel { from { opacity: 0; transform: translate(-50%, -90%) scale(.96); } }
 .ewx-selbar.below { animation: none; }
 .ew .views { isolation: isolate; } /* Christmas snow (Snowfall, z-index -1) sits behind the Início cards */
+
+/* Membros › "Adicionar" / "Link de convite": same 16px corners as the other main buttons (never a pill) */
+.ew .mact .btn { border-radius: 16px; padding: 13px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; white-space: nowrap; }
+.ew .mact .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+.ew .mact .btn:disabled { opacity: .6; }

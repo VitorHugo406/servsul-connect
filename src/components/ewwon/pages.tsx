@@ -11,7 +11,8 @@ import { ST, StatusKey, fitTextarea } from './util';
 import { MyEvaluationsBox, EvaluationPage } from './evals';
 import { InstallAppBox, NativeNotifBox } from './installapp';
 import { supabase } from '@/integrations/supabase/client';
-import { appConfirm } from '@/lib/appDialog';
+import { appConfirm, appPrompt } from '@/lib/appDialog';
+import { groupInviteLink, shareOrCopy } from '@/lib/groupInvite';
 
 export type PageSpec =
   | { kind: 'profile'; id: string }
@@ -125,6 +126,7 @@ function ProfilePage({ id, api }: { id: string; api: EwApi }) {
 function MembersPage({ chatKey, initialTab, api }: { chatKey: string; initialTab: number; api: EwApi }) {
   const [mtab, setMtab] = useState(initialTab);
   const [mq, setMq] = useState('');
+  const [linkBusy, setLinkBusy] = useState(false);
   const c = api.chats.find((x) => x.key === chatKey);
   if (!c) return null;
   const P = api.people;
@@ -137,10 +139,16 @@ function MembersPage({ chatKey, initialTab, api }: { chatKey: string; initialTab
     <>
       <div className="mh"><div><b>{on.length} presentes agora</b><small>de {c.mem.length} membros · {c.n}</small></div>
         <div className="stk">{on.slice(0, 4).map((id) => <Av key={id} p={P[id]} st={P[id].st} />)}</div></div>
-      {canManage ? <div className="mact"><button className="btn" id="madd" onClick={() => api.gsOpen({ kind: 'add' })}>+ Adicionar</button><button className="btn" id="mlink" onClick={() => {
-        const url = `${location.origin}/?chat=${encodeURIComponent(c.key)}`;
-        void navigator.clipboard?.writeText(url).then(() => api.toast('Link copiado'), () => api.toast(url));
-      }}>Link de convite</button></div> : null}
+      {canManage ? <div className="mact"><button className="btn" id="madd" onClick={() => api.gsOpen({ kind: 'add' })}><I n="plus" />Adicionar</button><button className="btn" id="mlink" disabled={linkBusy} onClick={async () => {
+        setLinkBusy(true);
+        try {
+          const url = await groupInviteLink(c.id);
+          const r = await shareOrCopy(url, `Entre no grupo ${c.n} no ewvon`);
+          if (r === 'copied') api.toast('Link de convite copiado');
+          else if (r === 'failed') await appPrompt({ title: 'Link de convite', message: 'Copie e envie para quem vai entrar no grupo.', defaultValue: url });
+        } catch { api.toast('Não foi possível gerar o convite'); }
+        finally { setLinkBusy(false); }
+      }}><I n="link" />{linkBusy ? 'Gerando…' : 'Link de convite'}</button></div> : null}
       <Seg id="ms" items={[`Presentes · ${on.length}`, `Todos · ${c.mem.length}`, `Admins · ${c.adm.length}`]} value={mtab} onChange={setMtab} />
       <label className="srch" style={{ margin: '12px 0' }}><I n="search" /><input id="mq" placeholder="Buscar membro" value={mq} onChange={(e) => setMq(e.target.value)} /></label>
       <div id="mlist">
