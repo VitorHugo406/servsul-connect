@@ -1,4 +1,5 @@
 import { PdfPreview, isPdfName } from '@/components/common/PdfPreview';
+import { useMentionPeople } from '@/components/chat/mentions';
 import { reactionBurst } from '@/lib/reactionFx';
 import { useReactionBoom } from './ChatReactionBar';
 import { parseCall, CallMessageCard } from '@/components/video/VideoCallHost';
@@ -48,6 +49,7 @@ interface ChatMessageProps {
 }
 
 function ChatMessageBase({ message, onReply, reactions, onToggleReaction, onScrollToMessage, grouped = false }: ChatMessageProps) {
+  useMentionPeople();
   const { profile, sector } = useAuth();
   const [isHovered, setIsHovered] = useState(false);
   const [showReactionPicker, setShowReactionPicker] = useState(false);

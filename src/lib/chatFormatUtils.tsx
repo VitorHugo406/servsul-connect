@@ -2,11 +2,17 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { downloadAppFile, isAppFileRef } from '@/lib/appFiles';
+import { withMentions } from '@/components/chat/mentions';
 
 /**
  * Format inline text: *bold*, _italic_, ~strikethrough~, [link](url), @mentions, and auto-detect URLs
  */
 export function formatText(text: string, isOwnMsg: boolean): React.ReactNode[] {
+  // Known colleagues ("@Full Name") become chips with their photo; the rest keeps the formatting below.
+  return withMentions(text, (t) => formatPlain(t, isOwnMsg));
+}
+
+function formatPlain(text: string, isOwnMsg: boolean): React.ReactNode[] {
   const parts: React.ReactNode[] = [];
   // Match formatting, markdown links, @mentions (only the @Name part), and bare URLs
   const regex = /(\*[^*]+\*|_[^_]+_|~[^~]+~|\[[^\]]+\]\([^)]+\)|@[\wÀ-ÿ][\wÀ-ÿ\s]*?(?=\s@|\s[^À-ÿ\w]|$)|https?:\/\/[^\s<]+)/g;

@@ -1,4 +1,5 @@
 import { PdfPreview, isPdfName } from '@/components/common/PdfPreview';
+import { useMentionPeople } from '@/components/chat/mentions';
 import { ChatVideoButton } from '@/components/video/ChatVideoButton';
 import { parseCall, CallMessageCard } from '@/components/video/VideoCallHost';
 import { VoicePlayer } from '@/components/common/Voice';
@@ -55,7 +56,7 @@ import { ChatSummaryButton } from './extras/ChatSummary';
 
 interface PrivateGroupChatProps { group: PrivateGroup | null; }
 
-export function PrivateGroupChat({ group }: PrivateGroupChatProps) {
+export function PrivateGroupChat({ group }: PrivateGroupChatProps) { useMentionPeople();
   const bubbleColor = useChatBubbleColor(group?.id ? `group:${group.id}` : null);
   const { className: typographyClass } = useChatTypography();
   const { profile, user } = useAuth();

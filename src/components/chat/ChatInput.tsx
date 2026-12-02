@@ -14,6 +14,7 @@ import { CardMentionPicker, formatCardMention } from './CardMentionPicker';
 import { UserMentionPicker } from './UserMentionPicker';
 import { AI_SENDER_ID } from '@/lib/systemSender';
 import { ComposerMirror } from '@/components/ewwon/msgbody';
+import { MentionXLayer, backspaceMention, cleanMentions, mentionToken, removeMentionAt, useMentionPeople } from './mentions';
 import '@/components/common/liveFormat.css';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ChatEmojiGrid } from './ChatEmojiGrid';
@@ -54,6 +55,9 @@ export function ChatInput({ onSendMessage, hideAttachment = false, onTyping, onM
   const [showUserPicker, setShowUserPicker] = useState(false);
   const [userQuery, setUserQuery] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [scrollTick, setScrollTick] = useState(0);
+  useMentionPeople();
+  const placeCaret = (c: number) => requestAnimationFrame(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(c, c); } });
   const mirrorRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -62,7 +66,7 @@ export function ChatInput({ onSendMessage, hideAttachment = false, onTyping, onM
 
   const handleSubmit = useCallback(async () => {
     if (isSending) return;
-    const trimmedMessage = message.trim();
+    const trimmedMessage = cleanMentions(message).trim();
     if (!trimmedMessage && attachments.length === 0) return;
 
     setIsSending(true);
@@ -102,6 +106,13 @@ export function ChatInput({ onSendMessage, hideAttachment = false, onTyping, onM
   const handleEmojiSelect = (emoji: string) => { setMessage(prev => prev + emoji); setShowEmojiPicker(false); inputRef.current?.focus(); };
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); if (!showCardPicker && !showUserPicker) handleSubmit(); }
+    if (e.key === 'Backspace' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const el = e.currentTarget;
+      if (el.selectionStart === el.selectionEnd) {
+        const r = backspaceMention(message, el.selectionStart);
+        if (r) { e.preventDefault(); setMessage(r.text); placeCaret(r.caret); return; }
+      }
+    }
     if (e.key === 'Escape') { if (showCardPicker) setShowCardPicker(false); if (showUserPicker) setShowUserPicker(false); }
   }, [handleSubmit, showCardPicker, showUserPicker]);
   const adjustTextareaHeight = useCallback(() => {
@@ -128,8 +139,9 @@ export function ChatInput({ onSendMessage, hideAttachment = false, onTyping, onM
     const cursorPos = inputRef.current?.selectionStart || message.length;
     const textBeforeCursor = message.substring(0, cursorPos);
     const atIndex = textBeforeCursor.lastIndexOf('@');
-    setMessage(message.substring(0, atIndex) + `@${displayName} ` + message.substring(cursorPos));
-    setShowUserPicker(false); setUserQuery(''); inputRef.current?.focus(); if (user.id !== AI_SENDER_ID) onMention?.(user.id, displayName);
+    const token = user.id === AI_SENDER_ID ? `@${displayName} ` : mentionToken(displayName);
+    setMessage(message.substring(0, atIndex) + token + message.substring(cursorPos));
+    setShowUserPicker(false); setUserQuery(''); placeCaret(atIndex + token.length); if (user.id !== AI_SENDER_ID) onMention?.(user.id, displayName);
   };
   const handleCardSelect = (task: any) => {
     const mention = formatCardMention(task);
@@ -156,7 +168,7 @@ export function ChatInput({ onSendMessage, hideAttachment = false, onTyping, onM
     <ShareLocationDialog open={showLoc} onOpenChange={setShowLoc} onSend={(c) => onSendMessage(c)} />
     <ShareTransitDialog open={showTransit} onOpenChange={setShowTransit} onSend={(c) => onSendMessage(c)} />
     {pollsOn ? <CreatePollDialog open={showPoll} onOpenChange={setShowPoll} convKey={convKey || null} onSend={(c) => onSendMessage(c)} /> : null}
-    {sched.enabled ? <ScheduleMessageDialog open={showSchedule} onOpenChange={(o) => { setShowSchedule(o); if (!o) void sched.reload(); }} convKey={convKey || null} initialText={message.trim()} rows={sched.rows} onChanged={() => void sched.reload()} onScheduled={() => setMessage('')} /> : null}
+    {sched.enabled ? <ScheduleMessageDialog open={showSchedule} onOpenChange={(o) => { setShowSchedule(o); if (!o) void sched.reload(); }} convKey={convKey || null} initialText={cleanMentions(message).trim()} rows={sched.rows} onChanged={() => void sched.reload()} onScheduled={() => setMessage('')} /> : null}
     {showCardPicker && <CardMentionPicker query={cardQuery} onSelect={handleCardSelect} onClose={() => setShowCardPicker(false)} />}
     {showUserPicker && <UserMentionPicker query={userQuery} onSelect={handleUserSelect} onClose={() => setShowUserPicker(false)} />}
     <AnimatePresence>{attachments.length > 0 && <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="mb-2 flex max-h-[210px] flex-col gap-1.5 overflow-y-auto overscroll-contain pr-1 scrollbar-thin scrollbar-thumb-muted-foreground/30 scrollbar-track-transparent">{attachments.map((attachment, index) => { const isCurrentUpload = isSending && uploadingFileName === attachment.file.name; const isQueued = isSending && !isCurrentUpload; return <div key={attachment.file.name + '-' + attachment.file.size + '-' + index} className="flex min-w-0 items-center gap-3 rounded-2xl border border-border/60 bg-card/75 px-3 py-2 shadow-sm backdrop-blur-xl"><div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted">{attachment.preview ? <img src={attachment.preview} alt={attachment.file.name} className="h-full w-full object-cover" /> : <div className="flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-xl bg-primary/10 text-primary"><FileText className="h-4 w-4" /><span className="max-w-full truncate px-1 text-[8px] font-bold uppercase">{attachment.file.name.split(".").pop()?.slice(0, 5) || "ARQ"}</span></div>}</div><div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-foreground">{attachment.file.name}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{(attachment.file.size / 1024 / 1024).toFixed(2)} MB · {isCurrentUpload ? 'Enviando arquivo…' : isQueued ? 'Na fila de envio' : 'Pronto para enviar'}</p>{isCurrentUpload && <div className="mt-1.5"><div className="mb-1 flex items-center justify-between text-[10px] text-muted-foreground"><span>Enviando</span><span className="font-semibold tabular-nums text-primary">{uploadProgress}%</span></div><div className="h-1.5 overflow-hidden rounded-full bg-muted/80"><div className="h-full rounded-full bg-primary transition-[width] duration-150 ease-out" style={{ width: `${uploadProgress}%` }} /></div></div>}</div>{isCurrentUpload || isQueued ? <Loader2 className={`h-4 w-4 shrink-0 ${isCurrentUpload ? 'animate-spin text-primary' : 'text-muted-foreground/60'}`} /> : <button type="button" disabled={isSending} onClick={() => removeAttachment(index)} aria-label={`Remover ${attachment.file.name}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"><X className="h-4 w-4" /></button>}</div>; })}</motion.div>}</AnimatePresence>
@@ -167,7 +179,7 @@ export function ChatInput({ onSendMessage, hideAttachment = false, onTyping, onM
         {!hideAttachment ? <Popover open={showStickers} onOpenChange={setShowStickers}><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" title="Figurinhas" aria-label="Figurinhas" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-background/70 hover:text-foreground sm:h-9 sm:w-9"><Sticker className="h-4 w-4 sm:h-5 sm:w-5" /></Button></PopoverTrigger><PopoverContent side="top" align="start" collisionPadding={12} className="z-[500] w-[360px] max-w-[calc(100vw-24px)] p-3"><StickerPicker notify={(t) => toast(t)} onPick={(st) => { setShowStickers(false); onSendMessage(stickerContent(st)); }} onSendContent={(c) => { setShowStickers(false); onSendMessage(c); }} /></PopoverContent></Popover> : null}<Popover open={showPlus} onOpenChange={setShowPlus}><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" title="Mais opções" aria-label="Mais opções" className="chat-plus h-8 w-8 rounded-full text-muted-foreground"><Plus className="h-4 w-4 sm:h-5 sm:w-5" /></Button></PopoverTrigger><PopoverContent side="top" align="end" collisionPadding={12} className="chat-plus-menu z-[500] w-56 p-1"><button type="button" className="chat-plus-item" onClick={() => { setShowPlus(false); setMessage(prev => prev + (prev && !prev.endsWith(' ') ? ' @' : '@')); setShowUserPicker(true); setUserQuery(''); inputRef.current?.focus(); }}><AtSign className="h-4 w-4" />Mencionar pessoa</button><button type="button" className="chat-plus-item" onClick={() => { setShowPlus(false); setMessage(prev => prev + (prev && !prev.endsWith(' ') ? ' #' : '#')); setShowCardPicker(true); setCardQuery(''); inputRef.current?.focus(); }}><Hash className="h-4 w-4" />Vincular card</button>{pollsOn ? <button type="button" className="chat-plus-item" onClick={() => { setShowPlus(false); setShowPoll(true); }}><BarChart3 className="h-4 w-4" />Criar enquete</button> : null}{sched.enabled ? <button type="button" className="chat-plus-item" onClick={() => { setShowPlus(false); setShowSchedule(true); }}><Clock className="h-4 w-4" />Agendar mensagem</button> : null}{convKey ? <button type="button" className="chat-plus-item" onClick={() => { setShowPlus(false); setShowEvent(true); }}><CalendarPlus className="h-4 w-4" />Marcar evento ou reunião</button> : null}<button type="button" className="chat-plus-item" onClick={() => { setShowPlus(false); setShowLoc(true); }}><MapPin className="h-4 w-4" />Enviar localização</button><button type="button" className="chat-plus-item" onClick={() => { setShowPlus(false); setShowTransit(true); }}><BusFront className="h-4 w-4" />Linha de ônibus ou trem</button></PopoverContent></Popover>
       </div>
       <input ref={fileInputRef} type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.txt" className="hidden" onChange={handleFileSelect} /><input ref={imageInputRef} type="file" multiple accept="image/*" className="hidden" onChange={handleFileSelect} />
-      <div className="ewf-pc relative min-w-0 flex-1"><div aria-hidden="true" ref={mirrorRef} className="ewf-mirror pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-2 py-1.5 text-[15px] leading-5 text-foreground sm:text-sm"><ComposerMirror text={message} /></div><textarea ref={inputRef} value={message} onChange={handleChange} onKeyDown={handleKeyDown} onScroll={() => { if (mirrorRef.current && inputRef.current) mirrorRef.current.scrollTop = inputRef.current.scrollTop; }} aria-label="Mensagem" placeholder="Digite uma mensagem" rows={1} style={{ overflow: 'hidden' }} className="relative z-[1] block w-full resize-none border-0 bg-transparent px-2 py-1.5 text-[15px] leading-5 placeholder:text-muted-foreground/70 focus:outline-none focus:ring-0 sm:text-sm" /></div>
+      <div className="ewf-pc relative min-w-0 flex-1"><div aria-hidden="true" ref={mirrorRef} className="ewf-mirror pointer-events-none absolute inset-0 overflow-hidden whitespace-pre-wrap break-words px-2 py-1.5 text-[15px] leading-5 text-foreground sm:text-sm"><ComposerMirror text={message} /></div><textarea ref={inputRef} value={message} onChange={handleChange} onKeyDown={handleKeyDown} onScroll={() => { if (mirrorRef.current && inputRef.current) mirrorRef.current.scrollTop = inputRef.current.scrollTop; setScrollTick((v) => v + 1); }} aria-label="Mensagem" placeholder="Digite uma mensagem" rows={1} style={{ overflow: 'hidden' }} className="relative z-[1] block w-full resize-none border-0 bg-transparent px-2 py-1.5 text-[15px] leading-5 placeholder:text-muted-foreground/70 focus:outline-none focus:ring-0 sm:text-sm" /><MentionXLayer mirrorRef={mirrorRef} text={message} tick={scrollTick} onRemove={(st, ln) => { setMessage((m) => removeMentionAt(m, st, ln)); placeCaret(st); }} /></div>
       <Button type="button" onClick={handleSubmit} data-ready={message.trim() || attachments.length > 0 ? "true" : "false"} disabled={(!message.trim() && attachments.length === 0) || uploading || isSending} title="Enviar mensagem" aria-label="Enviar mensagem" className="h-9 w-9 shrink-0 rounded-lg bg-primary p-0 text-primary-foreground shadow-none hover:bg-primary/90 disabled:opacity-40"><Send className="h-4 w-4" /></Button>
     </div>
   </div>;

@@ -5,6 +5,7 @@ import { PdfPreview, isPdfName } from '@/components/common/PdfPreview';
 //   📎 [name](url)   file attachment
 //   📋 Card #N — title (+ 📝 ⚡ 📅 📌 lines)   task card
 import { summaryPreview } from '@/components/chat/extras/SummaryCard';
+import { ComposerMention, splitComposerMentions, withMentions, useMentionPeople } from '@/components/chat/mentions';
 import { Fragment, useEffect, useState } from 'react';
 import { downloadAppFile, isAppFileRef } from '@/lib/appFiles';
 import { supabase } from '@/integrations/supabase/client';
@@ -229,11 +230,20 @@ function fmtLive(t: string, k: string): React.ReactNode[] {
 }
 export function ComposerMirror({ text }: { text: string }) {
   // A trailing newline needs a character after it to take up its line, like in the textarea.
-  return <>{text.split('\n').map((line, i) => <Fragment key={i}>{i ? '\n' : null}{fmtLive(line, 'l' + i)}</Fragment>)}{text.endsWith('\n') ? '\u200b' : null}</>;
+  // Picked mentions ("@Name\u2003") are drawn as chips (src/components/chat/mentions.tsx) with absolute offsets.
+  let off = 0;
+  return <>{text.split('\n').map((line, i) => {
+    const base = off; off += line.length + 1;
+    const parts = line.indexOf('\u2003') >= 0 ? splitComposerMentions(line) : [line];
+    return <Fragment key={i}>{i ? '\n' : null}{parts.map((p, j) => typeof p === 'string'
+      ? <Fragment key={j}>{fmtLive(p, 'l' + i + '.' + j)}</Fragment>
+      : <ComposerMention key={j} name={p.name} start={base + p.start} len={p.len} />)}</Fragment>;
+  })}{text.endsWith('\n') ? '\u200b' : null}</>;
 }
 const MDLINK_RE = /\[([^\]\n]+)\]\((https?:\/\/[^)\s]+|ewvon:file\/[\w./-]+)\)/g;
 
 export function RichText({ text }: { text: string }) {
+  useMentionPeople();
   const parts: (string | { url: string; label?: string })[] = [];
   const pushUrls = (seg: string) => {
     let last = 0;
@@ -257,7 +267,7 @@ export function RichText({ text }: { text: string }) {
     <>
       {first ? <LinkCard url={href(first.url)} /> : null}
       <span className="ewx-tx">
-        {parts.map((p, i) => typeof p === 'string' ? <Fragment key={i}>{fmt(p, i + ':')}</Fragment>
+        {parts.map((p, i) => typeof p === 'string' ? <Fragment key={i}>{withMentions(p, (t, k) => fmt(t, k + ':'), i + 'm')}</Fragment>
           : isAppFileRef(p.url)
             ? <button key={i} type="button" className="ewx-url ewx-dl" onClick={(e) => { e.stopPropagation(); void downloadAppFile(p.url).catch((err) => window.dispatchEvent(new CustomEvent('ew:toast', { detail: err.message }))); }}>⬇ {p.label || 'Baixar arquivo'}</button>
             : <a key={i} className="ewx-url" href={href(p.url)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>{p.label || shortUrl(p.url)}</a>)}
