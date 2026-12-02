@@ -23,6 +23,7 @@ function preview(content: string): string {
   const c = String(content || '').trim()
   if (/^✨ sticker:/.test(c)) return '✨ Figurinha'
   if (/^ewvon-poll:[0-9a-f-]{36}$/.test(c)) return '📊 Enquete'
+  if (c.startsWith('ewvon-summary:')) { try { const j = JSON.parse(c.slice(14)); return '📊 ' + (j.f === 'weekly' ? 'Resumo semanal' : j.f === 'monthly' ? 'Resumo mensal' : 'Resumo diário') + (j.t ? ' · ' + j.t : '') } catch { return '📊 Resumo da equipe' } }
   if (/^ewvon-event:[0-9a-f-]{36}$/.test(c)) return '📅 Convite para evento ou reunião'
   if (/^ewvon-transit:\{/.test(c)) { try { const j = JSON.parse(c.slice(14)); return '🚌 ' + String(j.cap || `Linha ${j.line || j.name || ''}`).slice(0, 139) } catch { return '🚌 Linha' } }
   if (/^ewvon-loc:\{/.test(c)) { try { const j = JSON.parse(c.slice(10)); return '📍 ' + String(j.cap || j.name || 'Localização').slice(0, 139) } catch { return '📍 Localização' } }

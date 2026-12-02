@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
       // Get member profiles
       const { data: memberProfiles } = await admin
         .from('profiles')
-        .select('id, name, display_name')
+        .select('id, name, display_name, avatar_url')
         .in('id', memberProfileIds);
 
       if (!memberProfiles || memberProfiles.length === 0) continue;
@@ -113,6 +113,7 @@ Deno.serve(async (req) => {
       // Gather data per member
       const memberStats: {
         name: string;
+        photo: string | null;
         completedOnTime: number;
         completedLate: number;
         pendingTasks: number;
@@ -123,6 +124,7 @@ Deno.serve(async (req) => {
       for (const mp of memberProfiles) {
         const stats = {
           name: mp.display_name || mp.name,
+          photo: typeof mp.avatar_url === 'string' && /^https:\/\//.test(mp.avatar_url) ? mp.avatar_url : null,
           completedOnTime: 0,
           completedLate: 0,
           pendingTasks: 0,
@@ -206,85 +208,35 @@ Deno.serve(async (req) => {
         memberStats.push(stats);
       }
 
-      // Build message content
-      const isVisual = summary.format === 'visual';
-      let messageContent = '';
-
-      const frequencyLabel = summary.frequency === 'daily' ? 'Diário' : summary.frequency === 'weekly' ? 'Semanal' : 'Mensal';
-      
-      // Build period label
-      let periodLabel = '';
+      // Structured message: rendered as a table card (SummaryCard.tsx) on the PC chat and in the mobile app
+      const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      const fmt = (d: Date) => d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+      let periodLabel = fmt(yesterday);
       if (summary.frequency === 'monthly') {
-        const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-        const monthNames = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-        periodLabel = `Período: ${monthNames[prevMonth.getMonth()]}/${prevMonth.getFullYear()}`;
+        const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+        periodLabel = `${months[prev.getMonth()]} de ${prev.getFullYear()}`;
       } else if (summary.frequency === 'weekly') {
-        const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        periodLabel = `Período: ${weekAgo.toLocaleDateString('pt-BR')} a ${now.toLocaleDateString('pt-BR')}`;
-      } else {
-        const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-        periodLabel = `Período: ${yesterday.toLocaleDateString('pt-BR')}`;
+        periodLabel = `${fmt(new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000))} a ${fmt(now)}`;
       }
-      const totals = {
-        completedOnTime: memberStats.reduce((s, m) => s + m.completedOnTime, 0),
-        completedLate: memberStats.reduce((s, m) => s + m.completedLate, 0),
-        pendingTasks: memberStats.reduce((s, m) => s + m.pendingTasks, 0),
-        overdueTasks: memberStats.reduce((s, m) => s + m.overdueTasks, 0),
-        totalMessages: memberStats.reduce((s, m) => s + m.totalMessages, 0),
+      let targetName = '';
+      if (summary.target_type === 'sector') {
+        const { data: sec } = await admin.from('sectors').select('name').eq('id', summary.target_id).maybeSingle();
+        targetName = sec?.name || '';
+      } else if (summary.target_type === 'group') {
+        const { data: grp } = await admin.from('private_groups').select('name').eq('id', summary.target_id).maybeSingle();
+        targetName = grp?.name || '';
+      }
+      memberStats.sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
+      const payload = {
+        v: 1,
+        f: summary.frequency === 'weekly' || summary.frequency === 'monthly' ? summary.frequency : 'daily',
+        t: targetName,
+        p: periodLabel,
+        m: metrics,
+        r: memberStats.map((ms) => [ms.name, ms.photo, ms.completedOnTime, ms.completedLate, ms.pendingTasks, ms.overdueTasks, ms.totalMessages]),
       };
-
-      if (isVisual) {
-        messageContent = `📊 *Resumo ${frequencyLabel} da Equipe*\n`;
-        messageContent += `📅 ${periodLabel}\n`;
-        messageContent += `━━━━━━━━━━━━━━━━━━━━━\n\n`;
-
-        for (const ms of memberStats) {
-          messageContent += `👤 *${ms.name}*\n`;
-          const lines: string[] = [];
-          if (metrics.includes('completed_on_time')) lines.push(`  ✅ No prazo: *${ms.completedOnTime}*`);
-          if (metrics.includes('completed_late')) lines.push(`  ⚠️ Com atraso: *${ms.completedLate}*`);
-          if (metrics.includes('pending_tasks')) lines.push(`  📋 Pendentes: *${ms.pendingTasks}*`);
-          if (metrics.includes('overdue_tasks')) lines.push(`  🔴 Atrasadas: *${ms.overdueTasks}*`);
-          if (metrics.includes('total_messages')) lines.push(`  💬 Mensagens: *${ms.totalMessages}*`);
-          messageContent += lines.join('\n') + '\n\n';
-        }
-
-        messageContent += `━━━━━━━━━━━━━━━━━━━━━\n`;
-        messageContent += `📈 *Resumo Geral*\n`;
-        const totalLines: string[] = [];
-        if (metrics.includes('completed_on_time')) totalLines.push(`  ✅ Total no prazo: *${totals.completedOnTime}*`);
-        if (metrics.includes('completed_late')) totalLines.push(`  ⚠️ Total com atraso: *${totals.completedLate}*`);
-        if (metrics.includes('pending_tasks')) totalLines.push(`  📋 Total pendentes: *${totals.pendingTasks}*`);
-        if (metrics.includes('overdue_tasks')) totalLines.push(`  🔴 Total atrasadas: *${totals.overdueTasks}*`);
-        if (metrics.includes('total_messages')) totalLines.push(`  💬 Total mensagens: *${totals.totalMessages}*`);
-        messageContent += totalLines.join('\n') + '\n\n';
-        messageContent += `━━━━━━━━━━━━━━━━━━━━━\n`;
-        messageContent += `🤖 _Resumo automático gerado pelo sistema_`;
-      } else {
-        messageContent = `📊 Resumo ${frequencyLabel} da Equipe\n📅 ${periodLabel}\n\n`;
-
-        for (const ms of memberStats) {
-          messageContent += `• ${ms.name}: `;
-          const parts: string[] = [];
-          if (metrics.includes('completed_on_time')) parts.push(`${ms.completedOnTime} no prazo`);
-          if (metrics.includes('completed_late')) parts.push(`${ms.completedLate} com atraso`);
-          if (metrics.includes('pending_tasks')) parts.push(`${ms.pendingTasks} pendentes`);
-          if (metrics.includes('overdue_tasks')) parts.push(`${ms.overdueTasks} atrasadas`);
-          if (metrics.includes('total_messages')) parts.push(`${ms.totalMessages} msgs`);
-          messageContent += parts.join(' | ') + '\n';
-        }
-
-        messageContent += `\n📈 Resumo Geral: `;
-        const totalParts: string[] = [];
-        if (metrics.includes('completed_on_time')) totalParts.push(`${totals.completedOnTime} no prazo`);
-        if (metrics.includes('completed_late')) totalParts.push(`${totals.completedLate} com atraso`);
-        if (metrics.includes('pending_tasks')) totalParts.push(`${totals.pendingTasks} pendentes`);
-        if (metrics.includes('overdue_tasks')) totalParts.push(`${totals.overdueTasks} atrasadas`);
-        if (metrics.includes('total_messages')) totalParts.push(`${totals.totalMessages} msgs`);
-        messageContent += totalParts.join(' | ') + '\n';
-
-        messageContent += `\n🤖 Resumo automático gerado pelo sistema`;
-      }
+      const messageContent = 'ewvon-summary:' + JSON.stringify(payload);
 
       // Send message to the target
       if (summary.target_type === 'group') {

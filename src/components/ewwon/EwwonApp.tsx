@@ -41,6 +41,7 @@ import { PollSheet } from './pollsheet';
 import { AgendaPage, EventSheet, LocSheet, TransitSheet } from './sharesheet';
 import { EventCard, LocationCard, TransitCard } from '@/components/chat/extras/ChatShare';
 import { parseEvent, parseLoc, parseTransit } from '@/lib/chatShare';
+import { parseSummary, SummaryCard } from '@/components/chat/extras/SummaryCard';
 import { useDbFeature } from '@/hooks/useDbFeature';
 import { SelectionMenu } from './selmenu';
 import { startChatCall, parseCall, CallMessageCard } from '@/components/video/VideoCallHost';
@@ -1637,7 +1638,8 @@ function Bubble({ m, sender, group, picking, onPick, onReact, onProfile, onImage
   const evId = parseEvent(m.t);
   const loc = evId ? null : parseLoc(m.t);
   const trn = evId || loc ? null : parseTransit(m.t);
-  const bub = pollId ? <div className="ewx-callb"><PollCard id={pollId} /></div> : evId ? <div className="ewx-callb ewx-shareb"><EventCard id={evId} /></div> : loc ? <div className="ewx-callb ewx-locb ewx-shareb"><LocationCard loc={loc} /></div> : trn ? <div className="ewx-callb ewx-locb"><TransitCard t={trn} /></div> : delId ? <div className="ewx-callb"><DeletionRequestCard id={delId} /></div> : callRoom ? <div className="ewx-callb"><CallMessageCard room={callRoom} own={m.me} /></div> : stk ? <div className="ewx-stkb" onTouchStart={start} onTouchEnd={stop} onTouchMove={stop} onMouseDown={start} onMouseUp={stop} onMouseLeave={stop} onDoubleClick={onPick} onContextMenu={(e) => { e.preventDefault(); onPick(); }}><StickerMessage sticker={stk} mine={m.me} /></div>
+  const sum = parseSummary(m.t);
+  const bub = sum ? <div className="ewx-callb"><SummaryCard s={sum} /></div> : pollId ? <div className="ewx-callb"><PollCard id={pollId} /></div> : evId ? <div className="ewx-callb ewx-shareb"><EventCard id={evId} /></div> : loc ? <div className="ewx-callb ewx-locb ewx-shareb"><LocationCard loc={loc} /></div> : trn ? <div className="ewx-callb ewx-locb"><TransitCard t={trn} /></div> : delId ? <div className="ewx-callb"><DeletionRequestCard id={delId} /></div> : callRoom ? <div className="ewx-callb"><CallMessageCard room={callRoom} own={m.me} /></div> : stk ? <div className="ewx-stkb" onTouchStart={start} onTouchEnd={stop} onTouchMove={stop} onMouseDown={start} onMouseUp={stop} onMouseLeave={stop} onDoubleClick={onPick} onContextMenu={(e) => { e.preventDefault(); onPick(); }}><StickerMessage sticker={stk} mine={m.me} /></div>
     : <div className="bub" onTouchStart={start} onTouchEnd={stop} onTouchMove={stop} onMouseDown={start} onMouseUp={stop} onMouseLeave={stop} onDoubleClick={onPick} onContextMenu={(e) => { e.preventDefault(); onPick(); }}><MsgBody content={m.t} onOpenImage={onImage} /></div>;
   const qb = quote ? <button type="button" className="ewx-quote" onClick={(e) => { e.stopPropagation(); onQuote?.(quote.id); }}><b>{quote.n}</b><span>{previewText(quote.t)}</span></button> : null;
   return (

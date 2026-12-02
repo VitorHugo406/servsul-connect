@@ -218,6 +218,7 @@ export function chatPreview(content: string | null | undefined, max = 60): strin
   if (!c) return '';
   if (/ewvon-delete:[0-9a-f-]{36}/.test(c)) return '🗑️ Excluir dados da empresa?';
   if (/^ewvon-poll:[0-9a-f-]{36}$/.test(c)) return '📊 Enquete';
+  if (c.startsWith('ewvon-summary:')) { try { const j = JSON.parse(c.slice(14)); return '📊 ' + (j.f === 'weekly' ? 'Resumo semanal' : j.f === 'monthly' ? 'Resumo mensal' : 'Resumo diário') + (j.t ? ' · ' + j.t : ''); } catch { return '📊 Resumo da equipe'; } }
   if (/^ewvon-event:[0-9a-f-]{36}$/.test(c)) return '📅 Convite para evento';
   if (/^ewvon-transit:\{/.test(c)) { try { const j = JSON.parse(c.slice(14)); return '🚌 ' + (j.cap ? String(j.cap).slice(0, 80) : `Linha ${j.line || j.name || ''}`); } catch { return '🚌 Linha'; } }
   if (/^ewvon-loc:\{/.test(c)) { try { const j = JSON.parse(c.slice(10)); return '📍 ' + (j.cap ? String(j.cap).slice(0, 80) : j.name || 'Localização'); } catch { return '📍 Localização'; } }

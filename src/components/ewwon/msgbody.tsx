@@ -4,6 +4,7 @@ import { PdfPreview, isPdfName } from '@/components/common/PdfPreview';
 //   📷 [name](url)   image attachment
 //   📎 [name](url)   file attachment
 //   📋 Card #N — title (+ 📝 ⚡ 📅 📌 lines)   task card
+import { summaryPreview } from '@/components/chat/extras/SummaryCard';
 import { Fragment, useEffect, useState } from 'react';
 import { downloadAppFile, isAppFileRef } from '@/lib/appFiles';
 import { supabase } from '@/integrations/supabase/client';
@@ -51,6 +52,7 @@ export function previewText(content: string): string {
   if (content.startsWith('📹 ewvon-call:')) return '📹 Chamada de vídeo';
   if (content.startsWith('📞 ewvon-call:')) return '📞 Chamada de voz';
   if (isSticker(content)) return '✨ Figurinha';
+  { const sp = summaryPreview(content); if (sp) return sp; }
   const v = parseVoice(content); if (v) return `🎤 Áudio (${v.duration})`;
   const p = parseMsg(content);
   if (p.text) return p.text.split('\n').find((l) => l.trim())!.replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '$1').replace(/(^|\W)([*_~`])([^*_~`\n]+)\2(?=\W|$)/g, '$1$3');
