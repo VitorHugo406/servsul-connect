@@ -31,14 +31,23 @@ export function summaryPreview(c: string): string | null {
   return s ? '📊 ' + summaryTitle(s) : null;
 }
 
-// metric key -> [column, value index in a row, tone]
-const COLS: [string, string, number, string][] = [
-  ['completed_on_time', 'No prazo', 2, 'ok'],
-  ['completed_late', 'Com atraso', 3, 'late'],
-  ['pending_tasks', 'Pendentes', 4, 'pend'],
-  ['overdue_tasks', 'Atrasadas', 5, 'over'],
-  ['total_messages', 'Msgs', 6, 'msg'],
+// metric key -> [short column label, value index in a row, tone, full label (tooltip)]
+// Labels are short on purpose: the card must fit the bubble with no sideways scroll.
+const COLS: [string, string, number, string, string][] = [
+  ['completed_on_time', 'Prazo', 2, 'ok', 'Concluídas no prazo'],
+  ['completed_late', 'Atraso', 3, 'late', 'Concluídas com atraso'],
+  ['pending_tasks', 'Pend.', 4, 'pend', 'Pendentes'],
+  ['overdue_tasks', 'Venc.', 5, 'over', 'Atrasadas (pendentes com prazo vencido)'],
+  ['total_messages', 'Msgs', 6, 'msg', 'Mensagens enviadas'],
 ];
+/** "Vitor Hugo Almeida Santos" -> "Vitor S." (max 11 characters); the full name stays in the tooltip. */
+function shortName(name: string) {
+  const p = name.trim().split(/\s+/);
+  let s = p[0] || '';
+  if (s.length > 10) return s.slice(0, 9) + '…';
+  if (p.length > 1 && s.length <= 8) s += ' ' + p[p.length - 1][0].toUpperCase() + '.';
+  return s;
+}
 const HUES = [210, 152, 28, 270, 340, 190, 45, 120];
 function hue(name: string) { let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return HUES[h % HUES.length]; }
 function initials(name: string) { const p = name.trim().split(/\s+/); return ((p[0]?.[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); }
@@ -59,14 +68,15 @@ export function SummaryCard({ s }: { s: TeamSummary }) {
         <span className="cx-sm-ic"><BarChart3 size={16} /></span>
         <div><b>{summaryTitle(s)}</b><span>{s.p}{s.r.length ? ` · ${s.r.length} ${s.r.length === 1 ? 'pessoa' : 'pessoas'}` : ''}</span></div>
       </div>
-      <div className="cx-sm-scroll">
+      <div className="cx-sm-wrap">
         <table className="cx-sm-t">
-          <thead><tr><th>Pessoa</th>{cols.map((c) => <th key={c[0]}>{c[1]}</th>)}</tr></thead>
+          <colgroup><col className="cx-sm-c1" />{cols.map((c) => <col key={c[0]} />)}</colgroup>
+          <thead><tr><th>Pessoa</th>{cols.map((c) => <th key={c[0]} title={c[4]}>{c[1]}</th>)}</tr></thead>
           <tbody>
             {s.r.map((r, i) => (
               <tr key={i}>
-                <td><span className="cx-sm-p"><Avatar name={r[0]} photo={r[1]} /><span>{r[0]}</span></span></td>
-                {cols.map((c) => { const v = Number(r[c[2]]) || 0; return <td key={c[0]}><span className={'cx-sm-n ' + c[3] + (v ? '' : ' z')}>{v}</span></td>; })}
+                <td><span className="cx-sm-p"><Avatar name={r[0]} photo={r[1]} /><span title={r[0]}>{shortName(r[0])}</span></span></td>
+                {cols.map((c) => { const v = Number(r[c[2]]) || 0; return <td key={c[0]} title={c[4]}><span className={'cx-sm-n ' + c[3] + (v ? '' : ' z')}>{v}</span></td>; })}
               </tr>
             ))}
           </tbody>
