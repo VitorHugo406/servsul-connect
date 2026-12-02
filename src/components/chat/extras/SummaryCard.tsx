@@ -1,7 +1,7 @@
 // Scheduled team summary ("Resumo diário/semanal/mensal") posted by Comunicados as
 //   ewvon-summary:{"v":1,"f":"daily","t":"Comercial","p":"01/12/2026","m":[metrics],"r":[[name, photo, ok, late, pend, over, msg], …]}
 // (supabase/functions/send-scheduled-summary) and drawn as a table card on the PC chat and in the mobile app.
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, HelpCircle, X } from 'lucide-react';
 import { useState } from 'react';
 import '@/styles/chat-extras.css';
 
@@ -59,7 +59,18 @@ function Avatar({ name, photo }: { name: string; photo: string | null }) {
   return <span className="cx-sm-av" style={{ background: `hsl(${h} 70% 92%)`, color: `hsl(${h} 55% 32%)` }}>{initials(name)}</span>;
 }
 
+// What each column means, by period ("do dia" / "da semana" / "do mês").
+const PER = { daily: ['hoje', 'do dia'], weekly: ['nos últimos 7 dias', 'da semana'], monthly: ['no mês', 'do mês'] } as const;
+const HELP: Record<string, (f: TeamSummary['f']) => string> = {
+  completed_on_time: (f) => `Cards concluídos ${PER[f][0]} dentro do prazo.`,
+  completed_late: (f) => `Cards concluídos ${PER[f][0]}, mas depois do prazo (entregues tarde).`,
+  pending_tasks: (f) => `Cards com prazo ${PER[f][1]} que ainda estão abertos.`,
+  overdue_tasks: (f) => `Dos pendentes, os que já passaram do horário do prazo e ainda não foram entregues.`,
+  total_messages: (f) => `Mensagens enviadas ${PER[f][0]} nos setores, grupos e conversas diretas.`,
+};
+
 export function SummaryCard({ s }: { s: TeamSummary }) {
+  const [help, setHelp] = useState(false);
   const cols = COLS.filter((c) => s.m.includes(c[0]));
   const tot = cols.map((c) => s.r.reduce((a, r) => a + (Number(r[c[2]]) || 0), 0));
   return (
@@ -67,7 +78,18 @@ export function SummaryCard({ s }: { s: TeamSummary }) {
       <div className="cx-sm-h">
         <span className="cx-sm-ic"><BarChart3 size={16} /></span>
         <div><b>{summaryTitle(s)}</b><span>{s.p}{s.r.length ? ` · ${s.r.length} ${s.r.length === 1 ? 'pessoa' : 'pessoas'}` : ''}</span></div>
+        <button type="button" className="cx-sm-q" aria-expanded={help} aria-label={help ? 'Fechar explicação' : 'O que significa cada coluna'}
+          title={help ? 'Fechar' : 'O que significa cada coluna'} onClick={(e) => { e.stopPropagation(); setHelp((v) => !v); }}>
+          {help ? <X size={14} /> : <HelpCircle size={15} />}
+        </button>
       </div>
+      {help && (
+        <div className="cx-sm-help">
+          {cols.map((c) => (
+            <div key={c[0]}><span className={'cx-sm-n ' + c[3]}>{c[1]}</span><span>{HELP[c[0]](s.f)}</span></div>
+          ))}
+        </div>
+      )}
       <div className="cx-sm-wrap">
         <table className="cx-sm-t">
           <colgroup><col className="cx-sm-c1" />{cols.map((c) => <col key={c[0]} />)}</colgroup>

@@ -110,6 +110,23 @@ Deno.serve(async (req) => {
 
       const metrics: string[] = Array.isArray(summary.metrics) ? summary.metrics : [];
 
+      // Period in São Paulo time (UTC-3, no DST): daily = TODAY from 00:00 until now (the summary goes out in the
+      // evening of the day it describes), weekly = the last 7 days, monthly = the whole previous month.
+      const DAY = 24 * 60 * 60 * 1000;
+      const spY = brasiliaTime.getUTCFullYear(), spM = brasiliaTime.getUTCMonth(), spD = brasiliaTime.getUTCDate();
+      const todayStart = new Date(Date.UTC(spY, spM, spD, 3, 0, 0));
+      let periodStart: Date, periodEnd: Date;
+      if (summary.frequency === 'monthly') {
+        periodStart = new Date(Date.UTC(spY, spM - 1, 1, 3, 0, 0));
+        periodEnd = new Date(Date.UTC(spY, spM, 1, 3, 0, 0) - 1);
+      } else if (summary.frequency === 'weekly') {
+        periodStart = new Date(todayStart.getTime() - 6 * DAY);
+        periodEnd = new Date(todayStart.getTime() + DAY - 1);
+      } else {
+        periodStart = todayStart;
+        periodEnd = new Date(todayStart.getTime() + DAY - 1);
+      }
+
       // Gather data per member
       const memberStats: {
         name: string;
@@ -132,37 +149,15 @@ Deno.serve(async (req) => {
           totalMessages: 0,
         };
 
-        // Calculate date range based on frequency
-        // For monthly: use previous month's data only
-        // For weekly: use previous week's data
-        // For daily: use previous day's data
-        let periodStart: Date | null = null;
-        let periodEnd: Date | null = null;
-        
-        if (summary.frequency === 'monthly') {
-          const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-          periodStart = prevMonth;
-          periodEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
-        } else if (summary.frequency === 'weekly') {
-          periodStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-          periodEnd = now;
-        } else {
-          periodStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-          periodEnd = now;
-        }
-
         if (metrics.includes('completed_on_time') || metrics.includes('completed_late')) {
-          let query = admin
+          const { data: tasks } = await admin
             .from('tasks')
-            .select('id, completed_at, completed_late, status, due_date')
+            .select('id, completed_late')
             .eq('assigned_to', mp.id)
             .eq('is_archived', false)
-            .not('completed_at', 'is', null);
-
-          if (periodStart) query = query.gte('completed_at', periodStart.toISOString());
-          if (periodEnd) query = query.lte('completed_at', periodEnd.toISOString());
-
-          const { data: tasks } = await query;
+            .eq('is_template', false)
+            .gte('completed_at', periodStart.toISOString())
+            .lte('completed_at', periodEnd.toISOString());
 
           if (tasks) {
             stats.completedOnTime = tasks.filter(t => !t.completed_late).length;
@@ -170,17 +165,26 @@ Deno.serve(async (req) => {
           }
         }
 
+        // Pendentes / Vencidas = only cards DUE IN THE PERIOD (the day, the week, the month) that are still open,
+        // never the person's whole backlog. A date-only due date (00:00 São Paulo) is due until the end of that day.
         if (metrics.includes('pending_tasks') || metrics.includes('overdue_tasks')) {
           const { data: pendingTasks } = await admin
             .from('tasks')
-            .select('id, due_date, completed_at')
+            .select('id, due_date')
             .eq('assigned_to', mp.id)
             .eq('is_archived', false)
-            .is('completed_at', null);
+            .eq('is_template', false)
+            .is('completed_at', null)
+            .gte('due_date', periodStart.toISOString())
+            .lte('due_date', periodEnd.toISOString());
 
           if (pendingTasks) {
             stats.pendingTasks = pendingTasks.length;
-            stats.overdueTasks = pendingTasks.filter(t => t.due_date && new Date(t.due_date) < now).length;
+            stats.overdueTasks = pendingTasks.filter(t => {
+              const d = new Date(t.due_date);
+              const dateOnly = d.getUTCHours() === 3 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0;
+              return (dateOnly ? d.getTime() + DAY : d.getTime()) <= now.getTime();
+            }).length;
           }
         }
 
@@ -189,35 +193,37 @@ Deno.serve(async (req) => {
             .from('messages')
             .select('id', { count: 'exact', head: true })
             .eq('author_id', mp.id);
-          if (periodStart) msgQ = msgQ.gte('created_at', periodStart.toISOString());
-          if (periodEnd) msgQ = msgQ.lte('created_at', periodEnd.toISOString());
+          msgQ = msgQ.gte('created_at', periodStart.toISOString()).lte('created_at', periodEnd.toISOString());
 
           let dmQ = admin
             .from('direct_messages')
             .select('id', { count: 'exact', head: true })
             .eq('sender_id', mp.id);
-          if (periodStart) dmQ = dmQ.gte('created_at', periodStart.toISOString());
-          if (periodEnd) dmQ = dmQ.lte('created_at', periodEnd.toISOString());
+          dmQ = dmQ.gte('created_at', periodStart.toISOString()).lte('created_at', periodEnd.toISOString());
 
-          const { count: msgCount } = await msgQ;
-          const { count: dmCount } = await dmQ;
+          const gmQ = admin
+            .from('private_group_messages')
+            .select('id', { count: 'exact', head: true })
+            .eq('sender_id', mp.id)
+            .gte('created_at', periodStart.toISOString()).lte('created_at', periodEnd.toISOString());
 
-          stats.totalMessages = (msgCount || 0) + (dmCount || 0);
+          const [{ count: msgCount }, { count: dmCount }, { count: gmCount }] = await Promise.all([msgQ, dmQ, gmQ]);
+
+          stats.totalMessages = (msgCount || 0) + (dmCount || 0) + (gmCount || 0);
         }
 
         memberStats.push(stats);
       }
 
       // Structured message: rendered as a table card (SummaryCard.tsx) on the PC chat and in the mobile app
-      const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
       const fmt = (d: Date) => d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
-      let periodLabel = fmt(yesterday);
+      let periodLabel = fmt(now);
       if (summary.frequency === 'monthly') {
-        const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
         const months = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-        periodLabel = `${months[prev.getMonth()]} de ${prev.getFullYear()}`;
+        const pm = (spM + 11) % 12;
+        periodLabel = `${months[pm]} de ${spM === 0 ? spY - 1 : spY}`;
       } else if (summary.frequency === 'weekly') {
-        periodLabel = `${fmt(new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000))} a ${fmt(now)}`;
+        periodLabel = `${fmt(periodStart)} a ${fmt(now)}`;
       }
       let targetName = '';
       if (summary.target_type === 'sector') {
@@ -229,7 +235,7 @@ Deno.serve(async (req) => {
       }
       memberStats.sort((x, y) => x.name.localeCompare(y.name, 'pt-BR'));
       const payload = {
-        v: 1,
+        v: 2,
         f: summary.frequency === 'weekly' || summary.frequency === 'monthly' ? summary.frequency : 'daily',
         t: targetName,
         p: periodLabel,
