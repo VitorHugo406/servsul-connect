@@ -57,13 +57,13 @@ export function ChatTasksControl({ kind, chatId, onPost, className }: { kind: 's
             <DialogTitle>Tarefas pelo chat</DialogTitle>
             <DialogDescription>Crie e mova tarefas dos quadros que você já acessa. A conversa recebe um card com o que foi feito.</DialogDescription>
           </DialogHeader>
-          <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 p-3">
+          {manage ? <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 p-3">
             <div className="min-w-0">
               <p className="text-sm font-medium">Ativar nesta conversa</p>
-              <p className="text-xs text-muted-foreground">{manage ? 'Vale para todos os participantes' : 'Só administradores da conversa podem mudar'}</p>
+              <p className="text-xs text-muted-foreground">Vale para todos os participantes</p>
             </div>
-            <Switch checked={enabled} disabled={!manage} onCheckedChange={(v) => void toggle(v)} />
-          </div>
+            <Switch checked={enabled} onCheckedChange={(v) => void toggle(v)} />
+          </div> : null}
           {enabled ? <TasksPanel onPost={onPost} onDone={() => setOpen(false)} /> : null}
         </DialogContent>
       </Dialog>

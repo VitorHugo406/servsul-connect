@@ -1691,9 +1691,7 @@ function ChatSheet({ c, api, P, tasks, onTasks, isMuted, onMute, onSet, onClose 
           {c.canSummary && c.sum ? <div className="opt" onClick={() => api.pgShow({ kind: 'summary', key: c.key })}><div>Resumo diário<small>{c.sum.on ? `Ativo · ${['08:00', '12:00', '18:00'][c.sum.h]} · ${Object.values(c.sum.it).filter(Boolean).length} itens` : 'Desativado'}</small></div><Chev /></div> : null}
         </>
       ) : null}
-      <div className="sl">Tarefas</div>
-      {tasks?.manage ? <Tg t="Tarefas pelo chat" d="Criar e mover tarefas dos quadros pelo + da conversa" on={!!tasks?.enabled} onChange={onTasks} />
-        : <div className="opt"><div>Tarefas pelo chat<small>{tasks?.enabled ? 'Ativado' : 'Desativado'} · só administradores podem mudar</small></div></div>}
+      {tasks?.manage ? <><div className="sl">Tarefas</div><Tg t="Tarefas pelo chat" d="Criar e mover tarefas dos quadros pelo + da conversa" on={!!tasks?.enabled} onChange={onTasks} /></> : null}
       <div className="sl">Fixar</div>
       <Tg t="Fixar conversa" d="Mostra no topo da lista" on={s.pin} onChange={(v) => onSet({ pin: v })} />
       <div className="sl">Tamanho do texto</div><Seg id="fs" items={['Pequeno', 'Médio', 'Grande']} value={s.fs} onChange={(v) => onSet({ fs: v })} />

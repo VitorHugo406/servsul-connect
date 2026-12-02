@@ -247,7 +247,9 @@ export async function bootstrap(opts: {
       mem: members.map((m) => m.profile_id).filter((id) => people[id]), adm, desc: g.description || '',
       photo: g.avatar_url || null, cover: g.cover_url || null, u: Math.min(groupUnread.get(g.id) || 0, 99),
       last: l ? { t: l.content, at: l.created_at, me: l.sender_id === profileId, from: l.sender_id } : { t: 'Grupo criado', at: g.updated_at, me: false, from: null },
-      m: [], loaded: false, set, wp: wall.photo || null, canEdit: adm.includes(profileId) || isAdmin, canSummary: adm.includes(profileId) || isAdmin,
+      m: [], loaded: false, set, wp: wall.photo || null, // Group settings that affect everyone (name, photo, cover, wallpaper, members, welcome, summary, chat tasks) belong to
+      // the GROUP's admins only — a system admin/manager who is just a member is an ordinary member here.
+      canEdit: adm.includes(profileId), canSummary: adm.includes(profileId),
       sum: summaryFromRow(summaryByTarget.get(key) || null), welcome: g.automations?.welcome !== false,
     });
   }
