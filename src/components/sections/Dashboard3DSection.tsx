@@ -89,6 +89,16 @@ async function loadHrSources() {
   }));
 }
 
+/** Official INSS/IRRF tables (kept up to date by the payroll-tables-sync function) for the payroll net estimate. */
+let taxCache: { at: number; v: unknown } | null = null;
+async function loadTax() {
+  if (taxCache && Date.now() - taxCache.at < 6 * 3600e3) return taxCache.v;
+  const year = new Date().getFullYear();
+  const { data } = await (db as any).from('payroll_tax_tables').select('year,inss,irrf').lte('year', year).order('year', { ascending: false }).limit(1).maybeSingle();
+  taxCache = { at: Date.now(), v: data || null };
+  return taxCache.v;
+}
+
 export function Dashboard3DSection({ onExit }: { onExit: () => void }) {
   const { profile } = useAuth();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -103,7 +113,7 @@ export function Dashboard3DSection({ onExit }: { onExit: () => void }) {
     let hex = '#FF6A1A';
     if (m) { const h = +m[1], s = +m[2] / 100, l = +m[3] / 100; const a = s * Math.min(l, 1 - l); const f = (n: number) => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; hex = `#${f(0)}${f(8)}${f(4)}`; }
     const fg = readableOn(hex);
-    return `/dash/painel.html?v=20261201i&c=${encodeURIComponent(hex)}&fg=${encodeURIComponent(fg)}`;
+    return `/dash/painel.html?v=20261202a&c=${encodeURIComponent(hex)}&fg=${encodeURIComponent(fg)}`;
   }, []);
   useEffect(() => {
     let alive = true;
@@ -111,10 +121,11 @@ export function Dashboard3DSection({ onExit }: { onExit: () => void }) {
       if (!companyId) return;
       try {
         const data = await loadCompanyData(companyId, { name: company?.name || '', logo: logoUrl || '' }, (p) => { if (!last.current) frame.current?.contentWindow?.postMessage({ type: 'ewvon:dash-progress', p }, location.origin); });
-        const sig = JSON.stringify(data);
+        const tax = await loadTax().catch(() => null);
+        const sig = JSON.stringify(data) + JSON.stringify(tax);
         if (!alive || (!force && sig === last.current)) return;
         last.current = sig;
-        frame.current?.contentWindow?.postMessage({ type: 'ewvon:dash-data', ...data }, location.origin);
+        frame.current?.contentWindow?.postMessage({ type: 'ewvon:dash-data', ...data, tax }, location.origin);
       } catch { /* the Dash keeps what it already shows */ }
     };
     sendRef.current = send;

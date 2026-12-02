@@ -4089,14 +4089,41 @@ function pReception(){
   h+='<div class="sec"><h3>Equipe da recepção ('+staff.length+')</h3>'+(staff.length?'<div class="rows">'+staff.map(e=>'<button type="button" class="row" data-person="'+e._i+'"><span class="av" style="background:'+avc(e.nome)+'">'+esc(ini(e.nome))+'</span><span style="min-width:0"><span class="t" style="display:block">'+esc(e.nome||'Sem nome')+'</span><span class="s" style="display:block">'+esc(e.cargo||e.depto)+'</span></span><span></span></button>').join('')+'</div>':'<p class="note">Nenhum colaborador com cargo de recepção na planilha. Cadastre o cargo Recepcionista para ver a equipe aqui.</p>')+'</div>';
   return {title:'Recepção',sub:floorLabel(CUR),html:h,back:null};
 }
+/* Folha: líquido estimado com os descontos obrigatórios do empregado (INSS e IRRF, tabelas 2026).
+   INSS: Portaria MPS/MF nº 13/2026 (7,5% até 1.621,00; 9% até 2.902,84; 12% até 4.354,27; 14% até o teto 8.475,55).
+   IRRF: tabela mensal vigente + redução da Lei 15.270/2025 (zera até R$ 5.000; de 5.000,01 a 7.350,00 reduz 978,62 − 0,133145 × rendimento).
+   A base do IR usa o maior entre INSS e o desconto simplificado (R$ 607,20). */
+/* Tabelas vêm do sistema (public.payroll_tax_tables, atualizada sozinha pela função payroll-tables-sync a partir do gov.br);
+   os valores abaixo são só o reserva de 2026 caso a mensagem ainda não tenha chegado. */
+let TAX={year:2026,inss:{brackets:[[1621,.075],[2902.84,.09],[4354.27,.12],[8475.55,.14]]},irrf:{brackets:[[2428.80,0,0],[2826.65,.075,182.16],[3751.05,.15,394.16],[4664.68,.225,675.49],[null,.275,908.73]],dep:189.59,simp:607.20,red:{full:5000,max:312.89,a:978.62,b:.133145,lim:7350}}};
+function inss26(g){let t=0,lo=0;for(const [hi,r] of TAX.inss.brackets){if(g<=lo)break;t+=(Math.min(g,hi)-lo)*r;lo=hi}return Math.round(t*100)/100}
+function irrf26(g,inss,deps){const I=TAX.irrf,ded=Math.max(inss+(deps||0)*I.dep,I.simp),b=Math.max(0,g-ded);
+  let t=0;for(const [hi,r,d] of I.brackets){if(hi==null||b<=hi){t=b*r-d;break}}t=Math.max(0,t);
+  const R=I.red;if(R){if(g<=R.full)t=Math.max(0,t-R.max);else if(g<=R.lim)t=Math.max(0,t-(R.a-R.b*g))}return Math.round(t*100)/100}
+function netOf(g,deps){const i=inss26(g),r=irrf26(g,i,deps);return {inss:i,ir:r,net:g-i-r}}
 function pPayroll(){
   if(!HAS.sal)return {title:'Folha de pagamento',sub:'',html:'<p class="note">A fonte conectada não informa a coluna Salário, então não há valores para mostrar.</p>',back:null};
   const act=EMPS.filter(e=>isActive(e)&&isFinite(e.sal)),sal=act.map(e=>e.sal).sort((a,b)=>a-b),med=sal.length?sal[Math.floor(sal.length/2)]:0;
+  let gross=0,inss=0,ir=0,netHi=0,vt=0;
+  act.forEach(e=>{const n=netOf(e.sal,0);gross+=e.sal;inss+=n.inss;ir+=n.ir;netHi+=netOf(e.sal,1).net;vt+=e.sal*.06});
+  const net=gross-inss-ir,lo=net-vt,hi=netHi,pm=net?Math.max(net-lo,hi-net)/net*100:0;
   const by=DEPT.map(d=>({name:d.name,v:d.folha})).sort((a,b)=>b.v-a.v).slice(0,10);
   const B=['até 2,5 mil','2,5 a 4 mil','4 a 6 mil','6 a 10 mil','10 mil+'],T=[2500,4000,6000,10000],c=[0,0,0,0,0];
   act.forEach(e=>{let k=0;while(k<4&&e.sal>=T[k])k++;c[k]++});
-  const h='<div><div class="big">'+fmtBRLk(S.folha)+'</div><p class="bigsub">Folha mensal base, sem encargos nem benefícios</p></div>'+
-    '<div class="kgrid"><div class="k"><small>Salário médio</small><b>'+fmtBRL(S.salN?S.folha/S.salN:0)+'</b></div><div class="k"><small>Mediana</small><b>'+fmtBRL(med)+'</b></div></div>'+
+  /* últimos 6 meses: quem estava no quadro no fim de cada mês, com o salário atual de cada pessoa */
+  const M=[];for(let k=5;k>=0;k--){const end=new Date(today.getFullYear(),today.getMonth()-k+1,0),ref=k===0?today:end;
+    let g=0,nn=0,n=0;EMPS.forEach(e=>{if(!isFinite(e.sal)||!(e.adm<=ref&&(!e.dem||e.dem>ref)))return;g+=e.sal;nn+=netOf(e.sal,0).net;n++});
+    M.push({lab:['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][ref.getMonth()]+'/'+String(ref.getFullYear()).slice(2),g,nn,n})}
+  const mx=Math.max(1,...M.map(m=>m.g));
+  const hist='<div class="rank">'+M.map((m,i)=>{const pv=i?M[i-1].g:0,d=pv?(m.g-pv)/pv*100:0,dt=i&&Math.abs(d)>=.05?' <em style="font-style:normal;font-size:11px;color:'+(d>0?'#C2410C':'#15803D')+'">'+(d>0?'+':'')+d.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%</em>':'';
+    return '<div class="rk'+(i===M.length-1?' top':'')+'" title="'+fmtInt(m.n)+' pessoas · líquido estimado '+fmtBRLk(m.nn)+'"><span class="nm">'+esc(m.lab)+dt+'</span><span class="tr"><i style="width:'+Math.max(2,m.g/mx*100).toFixed(1)+'%"></i></span><span class="vl">'+esc(fmtBRLk(m.g))+'</span></div>'}).join('')+'</div>';
+  const first=M[0].g,last=M[M.length-1].g,var6=first?(last-first)/first*100:0;
+  const h='<div><div class="big">'+fmtBRLk(gross)+'</div><p class="bigsub">Folha mensal bruta, sem encargos da empresa nem benefícios</p></div>'+
+    '<div class="kgrid"><div class="k"><small>Líquido estimado</small><b>'+fmtBRLk(net)+'</b></div><div class="k"><small>Margem de erro</small><b>± '+pm.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%</b></div></div>'+
+    '<p class="note" style="margin-top:6px">Entre '+fmtBRLk(lo)+' e '+fmtBRLk(hi)+'. O líquido desconta INSS e IR de cada pessoa pelas tabelas oficiais de '+TAX.year+', atualizadas automaticamente. A margem cobre o que a fonte não informa: dependentes no IR, vale-transporte de até 6%, faltas, horas extras e outros descontos.</p>'+
+    '<div class="kgrid"><div class="k"><small>INSS descontado</small><b>'+fmtBRLk(inss)+'</b></div><div class="k"><small>IR retido</small><b>'+fmtBRLk(ir)+'</b></div></div>'+
+    '<div class="kgrid"><div class="k"><small>Salário médio</small><b>'+fmtBRL(act.length?gross/act.length:0)+'</b></div><div class="k"><small>Mediana</small><b>'+fmtBRL(med)+'</b></div></div>'+
+    '<div class="sec"><h3>Últimos 6 meses</h3>'+hist+'<p class="note">'+(var6>=0?'+':'')+var6.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% em 6 meses. Cada mês soma quem estava no quadro no fim do mês, com o salário atual de cada pessoa (a fonte não traz o histórico de reajustes).</p></div>'+
     '<div class="sec"><h3>Folha por departamento</h3>'+rankRows(by,fmtBRLk,Math.max(...by.map(x=>x.v)),it=>'data-dept="'+esc(it.name)+'"')+'</div>'+
     '<div class="sec"><h3>Faixas salariais</h3>'+rankRows(B.map((n,i)=>({name:n,v:c[i]})),v=>fmtInt(v)+' pess.',Math.max(...c))+'</div>';
   return {title:'Folha de pagamento',sub:fmtInt(act.length)+' colaboradores com salário',html:h,back:null};
@@ -7226,7 +7253,7 @@ function ewvApply(p){
     const keepFloor=CUR;recalc();ewvCfg();CUR=keepFloor;ensureCfg();ewvSeats();saveCfg();applyTheme(true);rebuildAll();
   }catch(err){console.error('ewvon dash',err)}
 }
-window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||e.data.type!=='ewvon:dash-data')return;EWV_PENDING=e.data;if(FTR){EWV_DEFER=true;return}ewvProgress(42,'Dados recebidos…');if(EWV_READY)ewvApply(e.data);else if(!EWV_BOOTED)ewvTryBoot()});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||!e.data||e.data.type!=='ewvon:dash-data')return;if(e.data.tax&&e.data.tax.inss&&e.data.tax.irrf)TAX=e.data.tax;EWV_PENDING=e.data;if(FTR){EWV_DEFER=true;return}ewvProgress(42,'Dados recebidos…');if(EWV_READY)ewvApply(e.data);else if(!EWV_BOOTED)ewvTryBoot()});
 setTimeout(()=>{if(!EWV_BOOTED&&document.getElementById('ewvLoad')&&!EWV_PENDING)ewvMsg('Não foi possível carregar os dados','Volte ao sistema e abra o Dash novamente.')},15000);
 try{parent.postMessage({type:'ewvon:dash-ready'},location.origin)}catch(e){}
 {let la=0;['pointerdown','wheel','keydown','touchstart'].forEach(ev=>window.addEventListener(ev,()=>{const n=Date.now();if(n-la>30000){la=n;try{parent.postMessage({type:'ewvon:activity'},location.origin)}catch(e){}}},{passive:true}))}
