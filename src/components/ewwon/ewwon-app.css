@@ -585,6 +585,9 @@
 /* Empty space at the end of the system chat so the last message scrolls above the floating blob. */
 .ew #room.ewx-sys #msgs { padding-bottom: 136px; }
 .ew #room #msgs { position: relative; z-index: 1; }
+/* The composer always stacks ABOVE the message list (z 1). With a wallpaper its backdrop-filter makes it its own stacking
+   context, so without this every popover inside it (mentions, "+" menu, stickers, reply bar) fell behind the bubbles. */
+.ew #room .cmp { position: relative; z-index: 5; }
 .ew .ewx-ro { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 12px calc(var(--ew-sabottom,env(safe-area-inset-bottom,0px)) + 12px); padding: 12px 14px; border-radius: 22px; background: var(--card); border: 1px solid var(--bd); color: var(--mu); font-size: 13px; text-align: center; }
 /* Text styles: formatting bar shown while text is selected in the composer */
 .ew .ewx-fmt { align-self: center; display: flex; gap: 2px; margin: 0 auto 6px; padding: 4px; border-radius: 16px; background: var(--card); border: 1px solid var(--bd); box-shadow: 0 8px 22px rgba(0, 0, 0, .25); animation: ew-pgin .15s ease; }
