@@ -162,6 +162,107 @@ float clothPart() {
   };
 
   const tmpM = new THREE.Matrix4();
+
+  // ---- accessories (glasses, headset, earrings, badge on a lanyard, watch) ----
+  // built in the body's bind space from measured head/torso/wrist sizes, then parented to the bone they follow
+  const ACC = {};
+  function accMetrics(body, female) {
+    const k = female ? 'F' : 'M'; if (ACC[k]) return ACC[k];
+    const sk = body.skeleton, P = {}, m = new THREE.Matrix4();
+    sk.bones.forEach((b, i) => { m.copy(sk.boneInverses[i]).invert(); P[b.name] = new THREE.Vector3().setFromMatrixPosition(m); });
+    const pos = body.geometry.attributes.position, n = pos.count, neck = P.neck_01.y;
+    let hx = 0, hy0 = 9, hy1 = -9, hz0 = 9, hz1 = -9, tz = -9, ar = 0;
+    const wx = P.hand_l.x - 0.05;
+    for (let i = 0; i < n; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), ax = Math.abs(x);
+      if (y > neck + 0.05 && ax < 0.14) { hx = Math.max(hx, ax); hy0 = Math.min(hy0, y); hy1 = Math.max(hy1, y); hz0 = Math.min(hz0, z); hz1 = Math.max(hz1, z); }
+      if (ax < 0.05 && y > neck - 0.36 && y < neck - 0.18) tz = Math.max(tz, z);
+      if (Math.abs(x - wx) < 0.012) ar = Math.max(ar, Math.hypot(y - P.hand_l.y, z - P.hand_l.z));
+    }
+    const hy = hy1 - hy0;
+    return (ACC[k] = { P, hx, hy0, hy1, hy, hz0, hz1, hcz: (hz0 + hz1) / 2, eye: hy0 + hy * 0.52, ear: hy0 + hy * 0.45, tz, neck, wx, ar: Math.min(0.05, Math.max(0.025, ar)) });
+  }
+  const accMat = {};
+  function amat(c, metal) { const k = c + (metal ? 'm' : ''); return accMat[k] || (accMat[k] = new THREE.MeshStandardMaterial({ color: lin(c), metalness: metal ? 0.8 : 0.1, roughness: metal ? 0.3 : 0.55 })); }
+  const accGeo = {};
+  function ag(k, f) { return accGeo[k] || (accGeo[k] = f()); }
+  // parts are collected per bone and merged into ONE vertex-coloured mesh per bone (a few draw calls per person)
+  let PARTS = null;
+  function attach(mesh, bone, body) {
+    mesh.updateMatrix();
+    const mm = new THREE.Matrix4().copy(bone.matrixWorld).invert().multiply(body.matrixWorld).multiply(mesh.matrix);
+    let e = PARTS.get(bone); if (!e) PARTS.set(bone, (e = []));
+    e.push({ g: mesh.geometry, m: mm, c: mesh.material.color });
+    return mesh;
+  }
+  const ACCM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 });
+  function flushParts() {
+    PARTS.forEach((list, bone) => {
+      const P = [], N = [], C = [];
+      list.forEach(({ g, m, c }) => {
+        const gg = (g.index ? g.toNonIndexed() : g.clone()); gg.applyMatrix4(m);
+        const pa = gg.attributes.position.array, na = gg.attributes.normal.array;
+        for (let i = 0; i < pa.length; i++) { P.push(pa[i]); N.push(na[i]); }
+        for (let i = 0; i < pa.length / 3; i++) C.push(c.r, c.g, c.b);
+        gg.dispose();
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+      geo.userData.baked = true;   // freed by the Dash cleanup like the other per-person geometries
+      const o = new THREE.Mesh(geo, ACCM); o.frustumCulled = false; o.castShadow = false; o.userData.acc = true; bone.add(o);
+    });
+    PARTS = null;
+  }
+  function addAccessories(look, body, bones, female) {
+    if (!(look.glasses || look.headset || look.earr || look.lan || look.watch)) return;
+    const A = accMetrics(body, female), head = bones.Head;
+    if (!head) return;
+    PARTS = new Map();
+    if (look.glasses) {
+      const r = A.hx * 0.32, fz = A.hz1 + 0.004, dx = A.hx * 0.42, frame = amat(0x16181d);
+      const ring = ag('gl-ring', () => new THREE.TorusGeometry(1, 0.13, 6, 18));
+      [-1, 1].forEach((sg) => { const o = new THREE.Mesh(ring, frame); o.scale.setScalar(r); o.position.set(sg * dx, A.eye, fz); attach(o, head, body);
+        const arm = new THREE.Mesh(ag('gl-arm', () => new THREE.BoxGeometry(1, 1, 1)), frame); arm.scale.set(0.006, 0.006, A.hz1 - A.hcz); arm.position.set(sg * (dx + r), A.eye, (fz + A.hcz) / 2); attach(arm, head, body); });
+      const br = new THREE.Mesh(ag('gl-arm', () => new THREE.BoxGeometry(1, 1, 1)), frame); br.scale.set(dx * 2 - r * 2, 0.006, 0.006); br.position.set(0, A.eye + r * 0.25, fz); attach(br, head, body);
+    }
+    if (look.headset) {
+      const dark = amat(0x22252b), band = new THREE.Mesh(ag('hs-band', () => new THREE.TorusGeometry(1, 0.06, 6, 24, Math.PI)), dark);
+      band.scale.set(A.hx + 0.012, (A.hy1 - A.ear) + 0.012, A.hx + 0.012); band.position.set(0, A.ear, A.hcz); attach(band, head, body);
+      const cup = ag('hs-cup', () => new THREE.CylinderGeometry(1, 1, 1, 14).rotateZ(Math.PI / 2));
+      [-1, 1].forEach((sg) => { const c = new THREE.Mesh(cup, dark); c.scale.set(0.022, A.hy * 0.16, A.hy * 0.16); c.position.set(sg * (A.hx + 0.012), A.ear, A.hcz); attach(c, head, body); });
+      const mic = new THREE.Mesh(ag('gl-arm', () => new THREE.BoxGeometry(1, 1, 1)), dark); mic.scale.set(0.007, 0.007, (A.hz1 - A.hcz) * 1.05);
+      mic.position.set(-(A.hx + 0.004), A.hy0 + A.hy * 0.25, A.hcz + (A.hz1 - A.hcz) * 0.5); mic.rotation.x = -0.35; attach(mic, head, body);
+      const tip = new THREE.Mesh(ag('hs-tip', () => new THREE.SphereGeometry(1, 8, 6)), amat(0x111111)); tip.scale.setScalar(0.011);
+      tip.position.set(-(A.hx - 0.02), A.hy0 + A.hy * 0.14, A.hz1 - 0.005); attach(tip, head, body);
+    }
+    if (look.earr) {
+      const gold = amat(0xD4AF37, true), g = ag('ear', () => new THREE.SphereGeometry(1, 8, 6));
+      [-1, 1].forEach((sg) => { const e = new THREE.Mesh(g, gold); e.scale.setScalar(0.009); e.position.set(sg * (A.hx + 0.002), A.hy0 + A.hy * 0.33, A.hcz); attach(e, head, body); });
+    }
+    if (look.lan) {
+      const chest = bones.spine_03 || bones.spine_02;
+      if (chest) {
+        const strap = amat(look.lanColor != null ? look.lanColor : 0x2358C3), card = amat(0xF4F6FA), y = A.neck - 0.28, z = A.tz + 0.03, box = ag('lan-card', () => new THREE.BoxGeometry(1, 1, 1));
+        const part = (m, sx, sy, sz, x, yy, zz, rx, rz) => { const o = new THREE.Mesh(box, m); o.scale.set(sx, sy, sz); o.position.set(x, yy, zz); o.rotation.set(rx || 0, 0, rz || 0); attach(o, chest, body); return o; };
+        part(strap, 0.074, 0.1, 0.004, 0, y, z);                 // holder in the strap colour (frames the card)
+        part(card, 0.064, 0.074, 0.004, 0, y - 0.008, z + 0.002);  // white card
+        part(amat(0x5B6577), 0.02, 0.024, 0.003, -0.012, y + 0.004, z + 0.0045);  // photo
+        part(amat(0xAEB6C3), 0.018, 0.005, 0.003, 0.014, y + 0.01, z + 0.0045);   // name lines
+        part(amat(0xAEB6C3), 0.018, 0.005, 0.003, 0.014, y - 0.002, z + 0.0045);
+        [-1, 1].forEach((sg) => part(strap, 0.01, 0.2, 0.004, sg * 0.04, y + 0.15, z - 0.02, -0.22, sg * 0.22));
+      }
+    }
+    if (look.watch) {
+      const arm = bones.lowerarm_l;
+      if (arm) {
+        const w = new THREE.Mesh(ag('watch', () => new THREE.CylinderGeometry(1, 1, 1, 14, 1, false).rotateZ(Math.PI / 2)), amat(0x2b2b2b));
+        w.scale.set(0.022, A.ar * 1.02, A.ar * 1.02); w.position.set(A.wx, A.P.hand_l.y, A.P.hand_l.z); attach(w, arm, body);
+        const f = new THREE.Mesh(ag('watchf', () => new THREE.CylinderGeometry(1, 1, 1, 14)), amat(0xC9CED6, true)); f.scale.set(0.016, 0.006, 0.016);
+        f.position.set(A.wx, A.P.hand_l.y + A.ar, A.P.hand_l.z); attach(f, arm, body);
+      }
+    }
+    flushParts();
+  }
   // look: {gender:'F'|'M', skin, hair, shirt (jacket colour), hs, beard, tie}
   H.make = function (look, mode) {
     const female = look.gender === 'F';
@@ -213,6 +314,7 @@ float clothPart() {
     };
     if (look.hs) addHair(look.hs, look.hair);
     if (look.beard && !female) addHair('beard', look.hair);
+    addAccessories(look, body, bones, female);
     const mixer = new THREE.AnimationMixer(root);
     const p = { g: root, head, bones, mixer, body, action: null, mode: null, typing: false, t: Math.random() * 10 };
     p.setMode = (md) => {
@@ -360,7 +462,7 @@ float clothPart() {
   // look: {gender, hs, beard, tie, skin, hair, shirt (jacket), inner, pants} as hex numbers; colours are sRGB hex like the
   // other baked Dash pieces. Returns a BufferGeometry in metres (feet at y 0, facing +z).
   H.lowGeo = function (look, mode) {
-    const F = look.gender === 'F' ? 'F' : 'M', c = posedLow(F, look.hs || (F === 'F' ? 'long' : 'simpleparted'), F === 'M' && !!look.beard, mode || 'stand');
+    const F = look.gender === 'F' ? 'F' : 'M', c = posedLow(F, look.hs === null ? 'none' : (look.hs || (F === 'F' ? 'long' : 'simpleparted')), F === 'M' && !!look.beard, mode || 'stand');
     const col = (h) => new THREE.Color(h).convertSRGBToLinear(), C = [col(look.skin != null ? look.skin : 0xC98E67), col(look.shirt != null ? look.shirt : 0x2b3442), col(look.inner != null ? look.inner : 0xE4E8EE),
       col(look.pants != null ? look.pants : 0x262B35), col(0x1b1715), col(look.tie ? (look.tieColor != null ? look.tieColor : 0x7a1f2b) : (look.inner != null ? look.inner : 0xE4E8EE)),
       col(look.shirt != null ? look.shirt : 0x2b3442).multiplyScalar(0.72), col(0x1b1715), col(look.hair != null ? look.hair : 0x2a2018)];
