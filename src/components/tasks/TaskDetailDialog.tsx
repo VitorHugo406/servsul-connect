@@ -255,9 +255,13 @@ interface TaskDetailDialogProps {
   getTaskAssignees?: (taskId: string) => any[];
   onSetTaskAssignees?: (taskId: string, profileIds: string[]) => Promise<any>;
   allUsers?: { id: string; name: string; display_name: string | null; avatar_url: string | null }[];
+  /** desktop: dark glass look (Personalização do quadro) */
+  glass?: boolean;
+  /** desktop: clicking a stage in the header moves the card to that column */
+  onMoveColumn?: (columnId: string) => void;
 }
 
-export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskLabels, allLabels, onToggleLabel, onCreateLabel, onDeleteLabel, boardId, onOpenAutomation, columns, onDuplicateTemplate, onMakeTemplate, boardMembers, getTaskAssignees, onSetTaskAssignees, allUsers }: TaskDetailDialogProps) {
+export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskLabels, allLabels, onToggleLabel, onCreateLabel, onDeleteLabel, boardId, onOpenAutomation, columns, onDuplicateTemplate, onMakeTemplate, boardMembers, getTaskAssignees, onSetTaskAssignees, allUsers, glass, onMoveColumn }: TaskDetailDialogProps) {
   const isMobile = useIsMobile();
   // extras (tempo, links, dependências) stay hidden until they have content or the person opens them in "Mais"
   const [extraOpen, setExtraOpen] = useState<Set<string>>(new Set());
@@ -432,8 +436,25 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
     const txt = d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
     return { txt, cls: done ? 'ok' : days < 0 ? 'late' : days <= 2 ? 'soon' : '', hint: done ? 'Concluído' : days < 0 ? `${-days} dia${days === -1 ? '' : 's'} de atraso` : days === 0 ? 'Vence hoje' : `Faltam ${days} dia${days === 1 ? '' : 's'}` };
   })();
+  const stages = (columns || []).filter((c) => !(c as { is_template_column?: boolean }).is_template_column);
+  const stageIdx = stages.findIndex((c) => c.id === task.status);
+  const renderStages = () => (!isMobile && onMoveColumn && !task.is_template && stages.length > 1 && stageIdx >= 0) ? (
+    <div className="tdx-stages" role="group" aria-label="Etapa do card">
+      {stages.map((c, i) => (
+        <button key={c.id} type="button" disabled={warLocked}
+          className={cn('tdx-stage', i < stageIdx && 'past', i === stageIdx && 'cur')}
+          style={{ ['--sc' as string]: c.color || '#64748b' }}
+          aria-current={i === stageIdx ? 'step' : undefined}
+          title={i === stageIdx ? `Etapa atual: ${c.title}` : `Mover para ${c.title}`}
+          onClick={() => { if (i !== stageIdx) onMoveColumn(c.id); }}>
+          <span>{c.title}</span>
+        </button>
+      ))}
+    </div>
+  ) : null;
   const renderHeader = () => (
     <div className="tdx-head px-4 pt-3 pb-2" style={{ ['--colc' as string]: curCol?.color || 'hsl(var(--primary))' }}>
+      {renderStages()}
       <div className="flex items-center gap-2 flex-wrap mb-2">
         <Badge variant="outline" className="tlbl">#{task.task_number}</Badge>
         <Badge className={cn('tlbl',
@@ -1351,7 +1372,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
   // ===== DESKTOP LAYOUT =====
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="ui-center tdx w-[min(1200px,94vw)] max-w-none h-[88vh] max-h-[88vh] overflow-hidden flex flex-col p-0 gap-0">
+      <DialogContent className={cn('ui-center tdx w-[min(1200px,94vw)] max-w-none h-[88vh] max-h-[88vh] overflow-hidden flex flex-col p-0 gap-0', glass && 'tdx-glass')}>
         {/* Two columns: title + content on the left; comments/activity take the whole height on the right */}
         {renderCover()}
         {renderTemplateBanner()}

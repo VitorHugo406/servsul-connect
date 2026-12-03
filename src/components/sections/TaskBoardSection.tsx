@@ -8,13 +8,15 @@ import { BoardExtrasProvider, useBoardExtras, fieldText } from '@/hooks/useBoard
 import { TemplatesDialog } from '@/components/tasks/TemplatesDialog';
 import { CustomFieldsDialog } from '@/components/tasks/CustomFieldsDialog';
 import { BoardAltView, type BoardViewMode } from '@/components/tasks/BoardAltViews';
-import { List as ListIcon, CalendarDays as CalDaysIcon, Check, MoreHorizontal, SlidersHorizontal, GanttChart, Lock as LockIcon, BarChart3, Users2, Wand2, ChevronDown, Sparkles, ListPlus } from 'lucide-react';
+import { List as ListIcon, CalendarDays as CalDaysIcon, Check, MoreHorizontal, SlidersHorizontal, GanttChart, Lock as LockIcon, BarChart3, Users2, Wand2, ChevronDown, Sparkles, ListPlus, Palette } from 'lucide-react';
 import { BoardSummaryDialog, CardsFromTextDialog } from '@/components/tasks/BoardAiDialogs';
 import { ImportBoardDialog } from '@/components/tasks/ImportBoardDialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import { useWarRoomLockedTasks } from '@/hooks/useWarRooms';
 import { useState, useRef, useEffect, useMemo, useLayoutEffect } from 'react';
 import '@/styles/kanban.css';
+import { BoardLookDialog } from '@/components/tasks/BoardLookDialog';
+import { loadLook, saveLook, lookProps, type BoardLook } from '@/lib/boardLook';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import plannerEmptyIllustration from '@/assets/planner-empty-illustration.png';
@@ -349,6 +351,11 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
   // text of every custom field of a card, so the search finds cards by their field values too
   const fieldHay = (taskId: string) => (extras ? extras.fields.map((f) => fieldText(f, extras.valueOf(taskId, f.id))).join(' ').toLowerCase() : '');
   const [showFields, setShowFields] = useState(false);
+  const [look, setLookState] = useState<BoardLook>(() => loadLook(board.id));
+  const [showLook, setShowLook] = useState(false);
+  useEffect(() => { setLookState(loadLook(board.id)); }, [board.id]);
+  const setLook = (l: BoardLook) => { setLookState(l); saveLook(board.id, l); };
+  const lp = lookProps(look);
   /** open card this one depends on (blocks concluding it), or null */
   const openBlocker = (taskId: string) => {
     const ids = extras?.blockersOf(taskId) || [];
@@ -707,16 +714,16 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
     if (!dueDateStr) return null;
     const due = new Date(dueDateStr);
     if (isCompleted) {
-      return { label: due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), color: 'text-green-600 bg-green-500/10', icon: CheckCircle2 };
+      return { label: due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), color: 'text-green-600 bg-green-500/10', icon: CheckCircle2, st: 'done' };
     }
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     due.setHours(0, 0, 0, 0);
     const diffDays = Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-    if (diffDays < 0) return { label: due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), color: 'text-red-500 bg-red-500/10', icon: AlertTriangle };
-    if (diffDays === 0) return { label: due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), color: 'text-orange-500 bg-orange-500/10', icon: Clock4 };
-    if (diffDays <= 2) return { label: due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), color: 'text-yellow-500 bg-yellow-500/10', icon: Clock };
-    return { label: due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), color: 'text-muted-foreground bg-muted', icon: Calendar };
+    if (diffDays < 0) return { label: due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), color: 'text-red-500 bg-red-500/10', icon: AlertTriangle, st: 'late' };
+    if (diffDays === 0) return { label: due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), color: 'text-orange-500 bg-orange-500/10', icon: Clock4, st: 'today' };
+    if (diffDays <= 2) return { label: due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), color: 'text-yellow-500 bg-yellow-500/10', icon: Clock, st: 'soon' };
+    return { label: due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }), color: 'text-muted-foreground bg-muted', icon: Calendar, st: 'normal' };
   };
 
   const resetForm = () => {
@@ -1494,6 +1501,7 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
               <BoardToolMenu label="Configurar" icon={Settings} dark={isDarkBg} items={[
                 { icon: Tag, label: 'Etiquetas', hint: 'Criar e editar as etiquetas', onClick: () => setShowLabelsManager(true) },
                 { icon: SlidersHorizontal, label: 'Campos personalizados', hint: 'Valor, cliente, tipo… em cada card', onClick: () => setShowFields(true) },
+                { icon: Palette, label: 'Personalização', hint: 'Cor das colunas, vidro e cards', onClick: () => setShowLook(true) },
                 ...(isAdminOrOwner ? [
                   { icon: Archive, label: 'Arquivados e lixeira', hint: 'Recuperar cards guardados ou excluídos', onClick: () => setShowArchive(true) },
                   { icon: Settings, label: 'Configurações do mural', hint: 'Nome, fundo, colunas e permissões', onClick: () => setShowSettings(true) },
@@ -1991,7 +1999,7 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
             )
           ) : (
             /* Desktop: horizontal scroll */
-            <div className="inline-flex gap-4 h-full items-start">
+            <div className={cn('inline-flex gap-4 h-full items-start', lp.className)} style={lp.style}>
             {columns.map((column) => {
               const colTasks = tasksByColumn.get(column.id) || [];
               const colLate = column.is_conclusion ? 0 : colTasks.reduce((n, t) => n + (!t.completed_at && t.due_date && new Date(t.due_date).setHours(23, 59, 59, 999) < Date.now() ? 1 : 0), 0);
@@ -2108,17 +2116,17 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                           onClick={() => { setSelectedTask(task); setShowTaskDetail(true); }}
                           className={cn(
                             'kb-card group/card',
-                            cover.type !== 'none' && 'kb-has-cover',
+                            cover.type !== 'none' && 'kb-has-strip',
                             isTaskCompleted && 'kb-done',
                             task.is_emergency && 'emergency-card'
                           )}
                         >
-                          {/* Cover */}
-                          {cover.type === 'color' && <div className={cn('kb-cover-c', cover.value)} />}
+                          {/* Cover = separate strip on the side (colour or image), above the card */}
+                          {cover.type === 'color' && <span aria-hidden className={cn('kb-strip', cover.value)} />}
                           {cover.type === 'image' && (
-                            <div className="kb-cover-i">
-                              <SignedStorageImage url={cover.value} alt="Capa" className="w-full h-full object-cover" />
-                            </div>
+                            <span aria-hidden className="kb-strip kb-strip-img">
+                              <SignedStorageImage url={cover.value} alt="" className="w-full h-full object-cover" />
+                            </span>
                           )}
 
                           <div className="kb-body">
@@ -2126,7 +2134,7 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                             <div className="kb-meta">
                               <span className="kb-num">#{task.task_number}</span>
                               {dueInfo && (
-                                <span className={cn('kb-due', dueInfo.color)}>
+                                <span className={cn('kb-due', dueInfo.color)} data-st={dueInfo.st}>
                                   <dueInfo.icon className="h-3 w-3" />
                                   {dueInfo.label}
                                 </span>
@@ -2638,14 +2646,17 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
         onDeleteLabel={deleteLabel}
         boardId={board.id}
         onOpenAutomation={(id) => { setShowTaskDetail(false); setAutomationTaskId(id); setShowAutomationRules(true); }}
-        columns={columns.map(c => ({ id: c.id, title: c.title, color: c.color, is_conclusion: c.is_conclusion }))}
+        columns={columns.map(c => ({ id: c.id, title: c.title, color: c.color, is_conclusion: c.is_conclusion, is_template_column: !!(c as { is_template_column?: boolean }).is_template_column }))}
         onDuplicateTemplate={duplicateTemplateAsCard}
         onMakeTemplate={handleMakeTemplate}
         boardMembers={members}
         getTaskAssignees={getTaskAssignees}
         onSetTaskAssignees={setTaskAssigneesDb}
         allUsers={allUsers}
+        glass={look.glassCard}
+        onMoveColumn={(colId) => { if (selectedTask && selectedTask.status !== colId) { moveToColumn(selectedTask, colId); setSelectedTask({ ...selectedTask, status: colId }); } }}
       />
+      <BoardLookDialog open={showLook} onOpenChange={setShowLook} look={look} onChange={setLook} />
 
       {/* Label Picker Dialog */}
       <Dialog open={!!showLabelPicker} onOpenChange={(o) => { if (!o) setShowLabelPicker(null); }}>

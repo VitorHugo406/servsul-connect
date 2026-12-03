@@ -1,6 +1,8 @@
-/* Kanban (desktop mural) — columns and cards. Prefix kb-. Solid surfaces (no blur:
-   blur over the board photo repainted the whole board while scrolling/dragging).
-   --c = the column colour, set on .kb-col and inherited by its cards. */
+/* Kanban (desktop mural) — columns and cards. Prefix kb-.
+   --c = the column colour, set on .kb-col and inherited by its cards.
+   The look (Configurar › Personalização, src/lib/boardLook.ts) lives on the columns wrapper .kb-board:
+   kb-tone-dark|light, kb-cards-solid|light, kb-glass + --kb-colbg / --kb-alpha / --kb-blur.
+   Default = dark glass columns + solid coloured cards. */
 
 .kb-col {
   --kb-panel: hsl(var(--card) / 0.95);
@@ -100,14 +102,6 @@
   overflow: hidden;
 }
 .dark .kb-card { background: color-mix(in srgb, var(--c) 12%, hsl(var(--card))); }
-.kb-card::after {
-  content: "";
-  position: absolute; left: 0; top: 12px; bottom: 12px;
-  width: 3px; border-radius: 0 3px 3px 0;
-  background: var(--c);
-  pointer-events: none;
-}
-.kb-card.kb-has-cover::after { display: none; }
 .kb-card:hover {
   transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--c) 38%, hsl(var(--border)));
@@ -121,11 +115,19 @@
 .kb-card.kb-ins-before { box-shadow: 0 -6px 0 -3px hsl(var(--primary)); }
 .kb-card.kb-ins-after { box-shadow: 0 6px 0 -3px hsl(var(--primary)); }
 
-.kb-cover-c { height: 30px; }
-.kb-cover-i { height: 112px; overflow: hidden; }
+/* Cover = a separate strip laid over the card's left side (cover colour or cover image) */
+.kb-strip {
+  position: absolute; z-index: 1; left: 6px; top: 8px; bottom: 8px;
+  width: 6px; border-radius: 6px; overflow: hidden;
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.55), 0 1px 3px rgb(0 0 0 / 0.25);
+  pointer-events: none;
+}
+.kb-strip-img { width: 16px; border-radius: 7px; background: #0003; }
+.kb-strip-img img { display: block; }
 
-.kb-body { padding: 10px 12px 10px 15px; }
-.kb-has-cover .kb-body { padding-left: 12px; }
+.kb-body { padding: 10px 12px 10px 13px; }
+.kb-has-strip .kb-body { padding-left: 21px; }
+.kb-has-strip:has(.kb-strip-img) .kb-body { padding-left: 31px; }
 .kb-meta {
   display: flex; align-items: center; gap: 8px;
   min-height: 18px; margin-bottom: 4px; padding-right: 26px;
@@ -178,7 +180,6 @@
 /* Card "⋯": faint at rest, full on hover */
 .kb-more { position: absolute; top: 6px; right: 6px; z-index: 2; opacity: 0; transition: opacity 0.12s ease; }
 .kb-card:hover .kb-more, .kb-more:focus-within, .kb-tpl:hover .kb-more { opacity: 1; }
-.kb-has-cover .kb-more { top: 6px; }
 .kb-iconbtn-card { width: 24px; height: 24px; border-radius: 7px !important; background: hsl(var(--card)); box-shadow: 0 1px 3px rgb(15 23 42 / 0.14) !important; }
 
 /* Template cards */
@@ -212,6 +213,143 @@
 .kb-addbtn:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
 .kb-addbtn-ic { flex: 0 0 34px; }
 
+/* ===== Look: columns ===== */
+.kb-board .kb-col {
+  background: color-mix(in srgb, var(--kb-colbg) var(--kb-alpha), transparent);
+  border-color: color-mix(in srgb, var(--kb-colbg) 70%, rgb(255 255 255 / 0.25));
+}
+.kb-board.kb-glass .kb-col {
+  -webkit-backdrop-filter: blur(var(--kb-blur)) saturate(150%);
+  backdrop-filter: blur(var(--kb-blur)) saturate(150%);
+}
+.kb-tone-dark {
+  --foreground: 0 0% 97%; --muted-foreground: 225 10% 72%; --muted: 225 9% 26%;
+  --border: 225 9% 32%; --card: 225 10% 17%;
+}
+.kb-tone-dark .kb-col { border-color: rgb(255 255 255 / 0.09); box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.6); }
+.kb-tone-dark .kb-count { background: rgb(255 255 255 / 0.1); color: rgb(255 255 255 / 0.8); }
+.kb-tone-dark .kb-iconbtn:hover, .kb-tone-dark .kb-addbtn:hover { background: rgb(255 255 255 / 0.1); }
+.kb-tone-dark .kb-late { color: #fca5a5; background: rgb(239 68 68 / 0.2); }
+.kb-tone-dark .kb-tag-done { color: #86efac; } .kb-tone-dark .kb-tag-tpl { color: #fcd34d; }
+.kb-tone-dark .kb-colfoot { border-top-color: rgb(255 255 255 / 0.08); }
+.kb-tone-dark .kb-tpl { background: rgb(255 255 255 / 0.06); border-color: rgb(255 255 255 / 0.2); }
+.kb-tone-light {
+  --foreground: 222 25% 14%; --muted-foreground: 220 9% 42%; --muted: 220 14% 93%;
+  --border: 220 13% 86%; --card: 0 0% 100%;
+}
+
+/* ===== Look: solid cards in the column colour (default) ===== */
+.kb-cards-solid .kb-card {
+  --foreground: 0 0% 100%; --muted-foreground: 0 0% 86%;
+  background: color-mix(in srgb, var(--c) 66%, #15171c);
+  border-color: rgb(255 255 255 / 0.08);
+  color: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 6px 16px -10px rgb(0 0 0 / 0.5);
+}
+.kb-cards-solid .kb-card:hover { border-color: rgb(255 255 255 / 0.22); box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.6); }
+.kb-cards-solid .kb-card.kb-done { background: color-mix(in srgb, var(--c) 42%, #15171c); }
+.kb-cards-solid .kb-card.kb-done .kb-ttl { color: rgb(255 255 255 / 0.62); }
+.kb-cards-solid .kb-meta { color: rgb(255 255 255 / 0.72); }
+.kb-cards-solid .kb-chip { color: rgb(255 255 255 / 0.9); background: rgb(255 255 255 / 0.14); }
+.kb-cards-solid .kb-chip-ok { color: #fff; background: rgb(34 197 94 / 0.55); }
+.kb-cards-solid .kb-chip-warn { color: #1c1917; background: #fbbf24; }
+.kb-cards-solid .kb-due[data-st] { color: #fff; background: rgb(255 255 255 / 0.16); }
+.kb-cards-solid .kb-due[data-st="late"] { background: #ef4444; }
+.kb-cards-solid .kb-due[data-st="today"] { background: #f97316; }
+.kb-cards-solid .kb-due[data-st="soon"] { background: #facc15; color: #1c1917; }
+.kb-cards-solid .kb-due[data-st="done"] { background: #22c55e; }
+.kb-cards-solid .kb-av { box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 66%, #15171c); }
+.kb-cards-solid .kb-card:hover .kb-check { border-color: rgb(255 255 255 / 0.7); }
+.kb-cards-solid .kb-iconbtn-card { background: rgb(0 0 0 / 0.28); color: #fff; box-shadow: none !important; }
+.kb-cards-solid .kb-iconbtn-card:hover { background: rgb(0 0 0 / 0.45); color: #fff; }
+.kb-cards-solid .kb-card.kb-ins-before { box-shadow: 0 -6px 0 -3px #fff; }
+.kb-cards-solid .kb-card.kb-ins-after { box-shadow: 0 6px 0 -3px #fff; }
+
+/* ===== Personalização dialog ===== */
+.kbl-h { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: hsl(var(--muted-foreground)); margin-bottom: 10px; }
+.kbl-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.kbl-preset { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px; border-radius: 12px !important; border: 1.5px solid hsl(var(--border)); background: hsl(var(--card)); text-align: left; transition: border-color .12s ease; }
+.kbl-preset:hover { border-color: hsl(var(--muted-foreground) / .5); }
+.kbl-preset.on { border-color: hsl(var(--primary)); box-shadow: 0 0 0 2px hsl(var(--primary) / .2) !important; }
+.kbl-preset b { font-size: 13px; font-weight: 600; margin-top: 6px; }
+.kbl-preset small { font-size: 11.5px; color: hsl(var(--muted-foreground)); }
+.kbl-prev { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 64px; padding: 7px; border-radius: 9px; background-image: linear-gradient(135deg, #64748b55, #0f172a55); border: 1px solid hsl(var(--border)); }
+.kbl-prev i { display: block; height: 18px; border-radius: 5px; }
+.kbl-sw { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.kbl-dot { position: relative; width: 28px; height: 28px; border-radius: 50%; border: 1px solid hsl(var(--border)); cursor: pointer; }
+.kbl-dot.on { box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--primary)); }
+.kbl-pick { background: conic-gradient(#ef4444, #f59e0b, #22c55e, #06b6d4, #6366f1, #ec4899, #ef4444); overflow: hidden; }
+.kbl-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.kbl-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; font-size: 13.5px; }
+.kbl-seg { display: inline-flex; padding: 3px; border-radius: 10px; background: hsl(var(--muted)); }
+.kbl-seg button { height: 28px; padding: 0 12px; border-radius: 8px !important; font-size: 12.5px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.kbl-seg button.on { background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: 0 1px 2px rgb(0 0 0 / .1) !important; }
+.kbl-range { display: grid; grid-template-columns: 90px minmax(0, 1fr) 48px; align-items: center; gap: 12px; min-height: 40px; font-size: 13.5px; }
+.kbl-range b { font-weight: 600; font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; }
+.kbl-note { font-size: 12px; color: hsl(var(--muted-foreground)); margin-top: 6px; }
+
+/* ===== Card stages (chevron stepper in the open card's header) ===== */
+.tdx-stages { display: flex; gap: 3px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
+.tdx-stage {
+  flex: 1 1 0; min-width: 78px; height: 30px; padding: 0 12px 0 20px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
+  border-radius: 0 !important;
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 0 100%, 11px 50%);
+  background: hsl(var(--muted)); color: hsl(var(--muted-foreground));
+  transition: background-color .15s ease, color .15s ease, filter .15s ease;
+}
+.tdx-stage:first-child { padding-left: 12px; clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 50%, calc(100% - 11px) 100%, 0 100%); border-radius: 8px 0 0 8px !important; }
+.tdx-stage:last-child { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 11px 50%); border-radius: 0 8px 8px 0 !important; padding-right: 12px; }
+.tdx-stage > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tdx-stage:not(.cur):not(:disabled):hover { filter: brightness(1.08); color: hsl(var(--foreground)); cursor: pointer; }
+.tdx-stage.past { background: color-mix(in srgb, var(--sc) 30%, hsl(var(--muted))); color: hsl(var(--foreground)); }
+.tdx-stage.cur { background: var(--sc); color: #fff; }
+.tdx-stage:disabled { cursor: not-allowed; }
+
+/* ===== Open card with a dark glass background (default; Personalização › Abrir o card com fundo de vidro) ===== */
+[data-ui="dialog"].tdx.tdx-glass {
+  --background: 228 9% 11%; --foreground: 0 0% 96%; --card: 228 9% 15%; --card-foreground: 0 0% 96%;
+  --popover: 228 9% 14%; --popover-foreground: 0 0% 96%; --muted: 228 7% 21%; --muted-foreground: 228 6% 68%;
+  --accent: 228 7% 22%; --accent-foreground: 0 0% 96%; --secondary: 228 7% 21%; --secondary-foreground: 0 0% 96%;
+  --border: 228 7% 25%; --input: 228 7% 27%;
+  color-scheme: dark;
+  color: hsl(var(--foreground));
+  background: rgb(19 21 26 / 0.76) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  backdrop-filter: blur(28px) saturate(150%);
+  border: 1px solid rgb(255 255 255 / 0.1) !important;
+  box-shadow: 0 40px 90px -30px rgb(0 0 0 / 0.75), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.tdx-glass-ov { background: rgb(6 8 12 / 0.5) !important; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.tdx.tdx-glass .tdx-canvas { background: transparent; border-top-color: transparent !important; }
+.tdx.tdx-glass .tdx-side { background: rgb(255 255 255 / 0.035); border-left-color: rgb(255 255 255 / 0.07) !important; }
+.tdx.tdx-glass .tdx-box,
+.tdx.tdx-glass .tdx-top > div:not(:empty),
+.tdx.tdx-glass .tdx-aside > div:not(:empty) {
+  background: rgb(255 255 255 / 0.045); border-color: rgb(255 255 255 / 0.08); box-shadow: none;
+}
+.tdx.tdx-glass .tdx-box:hover, .tdx.tdx-glass .tdx-aside > div:not(:empty):hover { border-color: rgb(255 255 255 / 0.16); box-shadow: none; }
+.tdx.tdx-glass .tdx-head {
+  --foreground: 0 0% 100%; --muted-foreground: 0 0% 88%; --muted: 0 0% 100%;
+  margin: 14px 14px 4px; border-radius: 18px; color: #fff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--colc) 70%, #14161b) 0%, color-mix(in srgb, var(--colc) 44%, #14161b) 100%) !important;
+  box-shadow: 0 12px 30px -18px color-mix(in srgb, var(--colc) 80%, #000), inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+.tdx.tdx-glass .tdx-head::before { display: none; }
+.tdx.tdx-glass .tdx-head .tdx-title:hover { background: rgb(255 255 255 / 0.1); }
+.tdx.tdx-glass .tdx-head .tdx-stage { background: rgb(0 0 0 / 0.22); color: rgb(255 255 255 / 0.78); }
+.tdx.tdx-glass .tdx-head .tdx-stage.past { background: rgb(255 255 255 / 0.2); color: #fff; }
+.tdx.tdx-glass .tdx-head .tdx-stage.cur { background: #fff; color: #14161b; }
+.tdx.tdx-glass .tdx-head .tdx-stage:not(.cur):not(:disabled):hover { background: rgb(255 255 255 / 0.3); color: #fff; filter: none; }
+.tdx.tdx-glass .tdx-head input { background: rgb(0 0 0 / 0.2); color: #fff; }
+.tdx.tdx-glass .tdx-due { background: rgb(255 255 255 / 0.1); color: rgb(255 255 255 / 0.8); }
+.tdx.tdx-glass .tdx-due.late { background: rgb(239 68 68 / 0.2); color: #fca5a5; }
+.tdx.tdx-glass .tdx-due.soon { background: rgb(245 158 11 / 0.2); color: #fcd34d; }
+.tdx.tdx-glass .tdx-due.ok { background: rgb(34 197 94 / 0.2); color: #86efac; }
+
 @media (prefers-reduced-motion: reduce) {
   .kb-card, .kb-card:hover { transition: none; transform: none; }
 }
+/* Personalização: no blur/dim over the board, so changes are seen live */
+body:has(.kbl-dlg) .ui-side-overlay { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }

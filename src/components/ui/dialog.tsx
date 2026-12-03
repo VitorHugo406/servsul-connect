@@ -37,7 +37,7 @@ const DialogContent = React.forwardRef<
   const side = !/ewvon-profile-drawer|gs-dlg|ui-center/.test(cls);
   return (
   <DialogPortal>
-    <DialogOverlay className={cls.includes('ewvon-profile-drawer') ? 'ewvon-profile-overlay' : side ? 'ui-side-overlay' : undefined} />
+    <DialogOverlay className={cls.includes('ewvon-profile-drawer') ? 'ewvon-profile-overlay' : side ? 'ui-side-overlay' : cls.includes('tdx-glass') ? 'tdx-glass-ov' : undefined} />
     <DialogPrimitive.Content
       data-ui="dialog"
       data-side={side ? '' : undefined}
