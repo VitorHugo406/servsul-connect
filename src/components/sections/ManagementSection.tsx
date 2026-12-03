@@ -221,7 +221,7 @@ export function ManagementSection() {
           {loading ? <div className="dk-cnt">Carregando...</div> : filtered.map((u) => (
             <button key={u.user_id} className={`dk-li${u.user_id === selId ? ' sel' : ''}`} onClick={() => selectUser(u)}>
               <span className="dk-mav">{u.avatar_url ? <img src={u.avatar_url} alt="" /> : (u.name || '?')[0].toUpperCase()}</span>
-              <span className="dk-lt"><span className="ti">{u.name}</span><span className="su">{u.email} • {sectorName(u)}</span><span className="dk-bd"><em>{roleOf(u)}</em><span className={u.is_active ? 'dk-s1' : 'dk-s0'} style={{ color: u.is_active ? '#0A6B3D' : undefined }}>{u.is_active ? 'Ativo' : 'Inativo'}</span></span></span>
+              <span className="dk-lt"><span className="ti">{u.name}</span><span className="su">{u.email} • {sectorName(u)}</span><span className="dk-bd"><em>{roleOf(u)}</em><span className={u.is_active ? 'dk-s1' : 'dk-s0'} style={{ color: u.is_active ? 'var(--dkx-tx-0a6b3d, #0A6B3D)' : undefined }}>{u.is_active ? 'Ativo' : 'Inativo'}</span></span></span>
             </button>
           ))}
         </div>
@@ -236,9 +236,9 @@ export function ManagementSection() {
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   <h2 style={{ margin: 0 }}>{sel.name}</h2>
-                  <div className="dk-bd" style={{ marginTop: 0 }}><em>{roleOf(sel)}</em><span className={sel.is_active ? 'dk-s1' : 'dk-s0'} style={{ color: sel.is_active ? '#0A6B3D' : undefined }}>{sel.is_active ? 'Ativo' : 'Inativo'}</span></div>
+                  <div className="dk-bd" style={{ marginTop: 0 }}><em>{roleOf(sel)}</em><span className={sel.is_active ? 'dk-s1' : 'dk-s0'} style={{ color: sel.is_active ? 'var(--dkx-tx-0a6b3d, #0A6B3D)' : undefined }}>{sel.is_active ? 'Ativo' : 'Inativo'}</span></div>
                 </div>
-                <div className="su" style={{ color: '#4A5563', marginTop: 2 }}>{sel.email} • {roleOf(sel) === 'admin' ? 'Admin' : sectorName(sel)}</div>
+                <div className="su text-muted-foreground" style={{ marginTop: 2 }}>{sel.email} • {roleOf(sel) === 'admin' ? 'Admin' : sectorName(sel)}</div>
               </div>
               <div className="dk-acts">
                 {canChangePasswords && <button className="dk-lk" onClick={() => setPasswordUser(sel)}>Senha</button>}
