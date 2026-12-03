@@ -42,6 +42,28 @@ export function applyBrand(colors: BrandColors | null) {
   // A light company color keeps its gradient light so the dark text stays readable end to end.
   root.style.setProperty('--brand-dark', pLight ? `hsl(${p.h} ${p.s}% ${Math.max(45, p.l - 12)}%)` : `hsl(${p.h} ${Math.min(70, p.s + 5)}% ${Math.max(14, p.l - 30)}%)`);
   root.style.setProperty('--primary-foreground', pLight ? FG_DARK : FG_LIGHT); root.style.setProperty('--secondary-foreground', sLight ? FG_DARK : FG_LIGHT); root.style.setProperty('--brand-foreground', pLight ? '#111111' : '#ffffff'); root.style.setProperty('--brand-glow', `hsla(${p.h}, 75%, 55%, 0.35)`); root.style.setProperty('--brand-glow-soft', `hsla(${p.h}, 75%, 55%, 0.14)`); root.style.setProperty('--primary', `${p.h} ${p.s}% ${p.l}%`); root.style.setProperty('--secondary', `${s.h} ${s.s}% ${s.l}%`); root.style.setProperty('--ring', `${p.h} ${p.s}% ${p.l}%`); root.style.setProperty('--sidebar-primary', `${s.h} ${s.s}% ${s.l}%`); root.style.setProperty('--sidebar-primary-foreground', sLight ? FG_DARK : FG_LIGHT); root.style.setProperty('--sidebar-ring', `${s.h} ${s.s}% ${s.l}%`);
+  lastP = { ...p, light: pLight };
+  fitPrimaryToMode();
+  if (!darkObs && typeof MutationObserver !== 'undefined') { darkObs = new MutationObserver(fitPrimaryToMode); darkObs.observe(root, { attributes: true, attributeFilter: ['class'] }); }
+}
+
+// Dark mode: a very dark company color (black, navy…) disappears on the dark surfaces, so while html.dark is on the
+// primary becomes a light tint of the same hue with dark text (owner 03/12/2026: buttons did not change in dark mode).
+let lastP: { h: number; s: number; l: number; light: boolean } | null = null;
+let darkObs: MutationObserver | null = null;
+function fitPrimaryToMode() {
+  if (!lastP || typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const { h, s, l, light } = lastP;
+  if (root.classList.contains('dark') && l < 30) {
+    root.style.setProperty('--primary', s < 12 ? `${h} ${s}% 92%` : `${h} ${Math.min(80, s)}% 70%`);
+    root.style.setProperty('--ring', s < 12 ? `${h} ${s}% 80%` : `${h} ${Math.min(80, s)}% 70%`);
+    root.style.setProperty('--primary-foreground', FG_DARK);
+  } else {
+    root.style.setProperty('--primary', `${h} ${s}% ${l}%`);
+    root.style.setProperty('--ring', `${h} ${s}% ${l}%`);
+    root.style.setProperty('--primary-foreground', light ? FG_DARK : FG_LIGHT);
+  }
 }
 
 export function getCachedBrand(): (BrandColors & { id?: string; name?: string; slug?: string; logo_url?: string | null }) | null {

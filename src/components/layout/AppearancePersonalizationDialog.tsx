@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Palette, RotateCcw, Check, Moon, Sun } from 'lucide-react';
+import { Palette, RotateCcw, Check, Moon, Sun, Sparkles } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { SHELL_BGS, setShellBg, setSeasonNav, setShellPhoto, useShellLook } from '@/lib/shellLook';
+
+const SEASON_NAME: Record<string, string> = { aniversario: 'Seu aniversário', natal: 'Natal', anonovo: 'Ano Novo', carnaval: 'Carnaval', pascoa: 'Páscoa', maes: 'Dia das Mães', namorados: 'Dia dos Namorados', junina: 'Festa Junina', criancas: 'Dia das Crianças', halloween: 'Halloween' };
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -118,6 +122,7 @@ const clearPresetFromDocument = () => {
 
 export function AppearancePersonalizationDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [selected, setSelected] = useState(getInitialThemeId);
+  const look = useShellLook();
 
   useEffect(() => {
     const preset = ALL_PRESETS.find(p => p.id === selected) || LIGHT_PRESETS[0];
@@ -172,9 +177,10 @@ export function AppearancePersonalizationDialog({ open, onOpenChange }: { open: 
           <DialogDescription>Escolha o modo de exibição e personalize o visual. A identidade visual e as cores oficiais da empresa continuam preservadas.</DialogDescription>
         </DialogHeader>
         <Tabs defaultValue={isDarkSelected ? 'dark' : 'light'} className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="light" className="gap-2"><Sun className="h-4 w-4" /> Modo claro</TabsTrigger>
             <TabsTrigger value="dark" className="gap-2"><Moon className="h-4 w-4" /> Modo noturno</TabsTrigger>
+            <TabsTrigger value="bg" className="gap-2"><Sparkles className="h-4 w-4" /> Fundo</TabsTrigger>
           </TabsList>
           <TabsContent value="light" className="mt-4">
             <Label className="text-sm font-medium">Temas claros</Label>
@@ -184,6 +190,48 @@ export function AppearancePersonalizationDialog({ open, onOpenChange }: { open: 
             <Label className="text-sm font-medium">Temas noturnos</Label>
             <p className="mt-1 text-xs text-muted-foreground">Inclui opções de baixa luminosidade e um modo Blackout totalmente preto.</p>
             {renderPresets(DARK_PRESETS)}
+          </TabsContent>
+          <TabsContent value="bg" className="mt-4 space-y-4">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">Navegação temática nas datas comemorativas</p>
+                <p className="text-xs text-muted-foreground">{look.season ? `Agora: ${SEASON_NAME[look.season] || 'data comemorativa'}. A barra ganha a decoração da data.` : 'Nenhuma data comemorativa hoje. A decoração aparece sozinha na época.'}</p>
+              </div>
+              <Switch checked={look.seasonNav} onCheckedChange={setSeasonNav} aria-label="Navegação temática" />
+            </div>
+            <div>
+              <Label className="text-sm font-medium">Fundo do sistema</Label>
+              <p className="mt-1 text-xs text-muted-foreground">Aparece em volta das telas e atrás da barra de navegação de vidro. Vale só para este navegador.</p>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {SHELL_BGS.map((b) => {
+                  const off = b.id === 'season' && !look.season;
+                  const prev = b.id === 'auto' ? (look.season ? 'season' : 'mesh') : b.id;
+                  return (
+                    <button key={b.id} type="button" disabled={off} onClick={() => setShellBg(b.id)} className="group relative overflow-hidden rounded-xl border border-border p-2 text-left transition-colors hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50">
+                      <div className={`sb sb-prev sb-${prev}${prev === 'season' && look.season ? ' sb-s-' + look.season : ''}`}>
+                        {prev === 'photo' && <i className="sb-ph" style={{ backgroundImage: `url(/covers/corp-${look.photo}.webp)` }} />}
+                        {prev === 'aurora' && <><i className="sb-a1" /><i className="sb-a2" /></>}
+                        {prev === 'bokeh' && <><i className="sb-b sb-b0" /><i className="sb-b sb-b2" /><i className="sb-b sb-b4" /></>}
+                        {prev === 'waves' && <svg className="sb-wv" viewBox="0 0 2880 240" preserveAspectRatio="none"><path className="sb-w1" d="M0 120 C240 60 480 180 720 120 S1200 60 1440 120 S1920 180 2160 120 S2640 60 2880 120 V240 H0Z" /></svg>}
+                        <span className="sb-prev-card" />
+                      </div>
+                      <span className="mt-2 block text-xs font-medium leading-tight">{b.name}</span>
+                      <span className="block text-[11px] leading-tight text-muted-foreground">{off ? 'Só na época de uma data' : b.hint}</span>
+                      {look.bg === b.id && <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="h-3 w-3" /></span>}
+                    </button>
+                  );
+                })}
+              </div>
+              {look.effective === 'photo' && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <button key={n} type="button" onClick={() => setShellPhoto(n)} aria-label={`Foto ${n}`} className={`h-12 w-20 overflow-hidden rounded-lg border-2 ${look.photo === n ? 'border-primary' : 'border-transparent'}`}>
+                      <img src={`/covers/corp-${n}.webp`} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </TabsContent>
         </Tabs>
         <Button type="button" variant="outline" className="w-full gap-2" onClick={reset}><RotateCcw className="h-4 w-4" /> Restaurar visual padrão da empresa</Button>

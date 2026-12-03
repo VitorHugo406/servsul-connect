@@ -24,6 +24,8 @@ import "./styles/kit-dark.css";
 import "./chat-life.css";
 import "./focus-mode.css";
 import "./styles/buttons.css";
+import "./styles/shell-look.css";
+import "./styles/dark-repair.css";
 
 if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark');
 const registerServiceWorker = async () => {

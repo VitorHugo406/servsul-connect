@@ -22,3 +22,22 @@
 .nt-pg .nt-ro{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;background:var(--dkx-bg-fff4e5,#FFF4E5);color:var(--dkx-tx-8a4b00,#8A4B00);border:1px solid #F3C98B;font-size:12px;font-weight:600;white-space:nowrap}
 .nt-pg .nt-body{flex:1;min-height:0;overflow:auto;padding:16px 20px}
 @media (max-width:900px){.nt-pg{grid-template-columns:1fr;padding:12px}.dk-pg.nt-pg.nt-pg:first-child{padding:12px!important}}
+/* Look like Tarefas (NotesLook.tsx): background on the page root, panels glass dark/light or solid; tokens overridden locally */
+.ewvon-main:has(> .nt-look){background:transparent!important}
+.nt-pg.nt-look{border-radius:inherit}
+.nt-lookbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;flex:none;border-radius:10px;border:1px solid hsl(var(--border));background:hsl(var(--card));color:hsl(var(--foreground))}
+.nt-lookbtn:hover{background:hsl(var(--muted))}
+.nt-glass-dark{--background:225 10% 12%;--foreground:0 0% 97%;--card:225 10% 17%;--card-foreground:0 0% 97%;--muted:225 9% 26%;--muted-foreground:225 10% 72%;--border:225 9% 30%;--input:225 9% 30%;--accent:225 9% 28%;--accent-foreground:0 0% 97%;--popover:225 10% 15%;--popover-foreground:0 0% 97%;color:hsl(var(--foreground))}
+.nt-glass-light{--card:0 0% 100%;--background:0 0% 100%;--foreground:222 25% 12%;--card-foreground:222 25% 12%;--muted:220 14% 94%;--muted-foreground:220 9% 42%;--border:220 13% 86%;--input:220 13% 86%;color:hsl(var(--foreground))}
+.nt-pg.nt-glass-dark .nt-side,.nt-pg.nt-glass-dark .nt-main{background:rgb(22 24 29 / .62);border-color:rgb(255 255 255 / .09);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);box-shadow:0 18px 40px -22px rgb(0 0 0 / .7)}
+.nt-pg.nt-glass-light .nt-side,.nt-pg.nt-glass-light .nt-main{background:rgb(255 255 255 / .7);border-color:rgb(255 255 255 / .8);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);box-shadow:0 18px 40px -24px rgb(15 23 42 / .35)}
+.nt-pg.nt-solid .nt-side,.nt-pg.nt-solid .nt-main{background:hsl(var(--card));border-color:hsl(var(--border))}
+.nt-glass-dark .nt-side-hd{border-bottom-color:rgb(255 255 255 / .08)}
+.nt-glass-dark .nt-item{border-color:rgb(255 255 255 / .08)}
+.nt-glass-dark .nt-badge{background:rgb(255 255 255 / .12);color:rgb(255 255 255 / .8)}
+.nt-glass-dark .nt-bar{background:rgb(0 0 0 / .3);border-color:rgb(255 255 255 / .08)}
+.nt-glass-dark input,.nt-glass-dark .nt-lookbtn{background:rgb(255 255 255 / .06)}
+/* the notes themselves are pastel paper: they keep the light tokens (dark text) inside any panel tone */
+.nt-look :is(.nt-item,.nt-ed){--background:0 0% 100%;--foreground:222 25% 12%;--card:0 0% 100%;--card-foreground:222 25% 12%;--muted:220 14% 94%;--muted-foreground:220 9% 38%;--border:220 13% 84%;--input:220 13% 84%;--accent:220 14% 92%;--accent-foreground:222 25% 12%;--popover:0 0% 100%;--popover-foreground:222 25% 12%;color:hsl(var(--foreground))}
+.nt-look:not(.nt-solid) .nt-main .nt-ed{margin:10px;height:calc(100% - 20px);border-radius:14px;box-shadow:0 10px 30px -18px rgb(0 0 0 / .5)}
+.nt-glass-dark .nt-bar{background:rgba(255,255,255,.72);border-color:rgba(0,0,0,.06)}

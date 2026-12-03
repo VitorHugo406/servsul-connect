@@ -49,6 +49,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { appConfirm } from '@/lib/appDialog';
 import { mergeNoteHtml } from '@/lib/noteMerge';
 import { Eye } from 'lucide-react';
+import { NotesLookButton, loadNotesLook, notesLookProps } from '@/components/notes/NotesLook';
 
 function stripHtml(html: string) {
   return htmlToText(html);
@@ -62,6 +63,7 @@ export function NotesSection() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [look, setLook] = useState(loadNotesLook);
   const [showArchived, setShowArchived] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
@@ -101,15 +103,19 @@ export function NotesSection() {
     await openFloating(selected, preferred);
   };
 
+  const lp = notesLookProps(look);
   return (
     <TooltipProvider>
-      <div className="dk-pg nt-pg">
+      <div className={cn('dk-pg nt-pg', lp.className)} style={lp.style}>
         {/* Sidebar de notas */}
         <aside className={cn('nt-side', isMobile && selected && 'hidden')}>
           <div className="nt-side-hd">
-            <Button onClick={handleCreate} className="w-full gap-2">
-              <Plus className="h-4 w-4" /> Nova anotação
-            </Button>
+            <div className="flex gap-2">
+              <Button onClick={handleCreate} className="flex-1 gap-2">
+                <Plus className="h-4 w-4" /> Nova anotação
+              </Button>
+              <NotesLookButton look={look} onChange={setLook} />
+            </div>
             <div className="relative">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input

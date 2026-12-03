@@ -1,0 +1,166 @@
+/* Desktop shell look (owner 03/12/2026). Loaded after buttons.css.
+   1) Navigation pills (side rail + top bar groups) are GLASS in every theme — this overrides the old "solid bars" rule
+      for the shell navigation only (buttons inside stay solid; the active tab keeps the company colour).
+   2) `.sb` = background effect behind the shell (ShellBackdrop.tsx): transform/opacity animation only.
+   3) html[data-season] = seasonal navigation (stripe, Christmas lights, snow cap). */
+
+/* ---------- 1. Glass navigation ---------- */
+html .ewvon-topbar:not(.ew *) { background: transparent !important; box-shadow: none !important; }
+html :is(.ewvon-sidebar, .ewvon-brand, .ewvon-quick-nav, .ewvon-global-calendar-tabs, .ewvon-actions, .ewvon-dash-flag):not(.ew *) {
+  --gl-bg: hsl(var(--card) / .58);
+  --gl-bd: hsl(0 0% 100% / .75);
+  background: var(--gl-bg) !important;
+  border: 1px solid var(--gl-bd) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(170%) !important;
+  backdrop-filter: blur(18px) saturate(170%) !important;
+  box-shadow: 0 10px 30px -14px rgba(15, 23, 42, .22), inset 0 1px 0 hsl(0 0% 100% / .55) !important;
+}
+html.dark :is(.ewvon-sidebar, .ewvon-brand, .ewvon-quick-nav, .ewvon-global-calendar-tabs, .ewvon-actions, .ewvon-dash-flag):not(.ew *) {
+  --gl-bg: hsl(var(--card) / .5);
+  --gl-bd: hsl(0 0% 100% / .09);
+  box-shadow: 0 12px 34px -14px rgba(0, 0, 0, .6), inset 0 1px 0 hsl(0 0% 100% / .06) !important;
+}
+/* the Sistema | Dash flag sits inside the brand group on some layouts: never double the glass */
+html :is(.ewvon-brand, .ewvon-actions) .ewvon-dash-flag { background: hsl(var(--foreground) / .05) !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html :is(.ewvon-quick-nav, .ewvon-actions, .ewvon-sidebar nav) button:not([aria-current="page"]):hover { background: hsl(var(--foreground) / .07) !important; }
+
+/* With a background effect the content panel lets a little of it through (no blur: it would repaint every frame) */
+html[data-shell-bg]:not([data-shell-bg="plain"]) .ewvon-main:not(.ew *) { background: hsl(var(--card) / .9) !important; }
+html[data-shell-bg="photo"] .ewvon-main:not(.ew *), html[data-shell-bg="season"].dark .ewvon-main:not(.ew *) { background: hsl(var(--card) / .93) !important; }
+
+/* ---------- 2. Background effects ---------- */
+.sb { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: hsl(var(--background)); }
+.sb i { position: absolute; display: block; }
+
+.sb-mesh {
+  background:
+    radial-gradient(60% 55% at 8% 4%, hsl(var(--primary) / .16), transparent 70%),
+    radial-gradient(50% 50% at 92% 8%, hsl(205 90% 60% / .14), transparent 70%),
+    radial-gradient(55% 55% at 78% 96%, hsl(275 80% 66% / .12), transparent 70%),
+    radial-gradient(45% 45% at 4% 92%, hsl(160 70% 48% / .1), transparent 70%),
+    hsl(var(--background));
+}
+
+.sb-aurora { background: linear-gradient(180deg, hsl(var(--background)), hsl(var(--background))); }
+.sb-aurora i { width: 70vmax; height: 70vmax; border-radius: 50%; opacity: .55; will-change: transform; animation: sb-drift 38s ease-in-out infinite alternate; }
+.sb-a1 { left: -20vmax; top: -30vmax; background: radial-gradient(circle, hsl(var(--primary) / .38), transparent 62%); }
+.sb-a2 { right: -25vmax; top: -10vmax; background: radial-gradient(circle, hsl(190 90% 55% / .3), transparent 62%); animation-duration: 46s !important; animation-direction: alternate-reverse !important; }
+.sb-a3 { left: 20vmax; bottom: -40vmax; background: radial-gradient(circle, hsl(285 85% 65% / .28), transparent 62%); animation-duration: 52s !important; }
+html.dark .sb-aurora i { opacity: .7; }
+@keyframes sb-drift { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(8vmax, 6vmax, 0) scale(1.12); } 100% { transform: translate3d(-6vmax, 10vmax, 0) scale(.94); } }
+
+.sb-bokeh { background: radial-gradient(80% 60% at 50% 0%, hsl(var(--primary) / .1), transparent 70%), hsl(var(--background)); }
+.sb-b { border-radius: 50%; background: radial-gradient(circle, hsl(var(--primary) / .22), hsl(var(--primary) / .06) 55%, transparent 70%); will-change: transform; animation: sb-float 26s ease-in-out infinite alternate; }
+.sb-b0 { width: 260px; height: 260px; left: 6%; top: 12%; }
+.sb-b1 { width: 140px; height: 140px; left: 30%; top: 70%; animation-duration: 31s; }
+.sb-b2 { width: 320px; height: 320px; right: 4%; top: 6%; animation-duration: 36s; background: radial-gradient(circle, hsl(200 90% 60% / .18), transparent 70%); }
+.sb-b3 { width: 90px; height: 90px; left: 54%; top: 20%; animation-duration: 22s; }
+.sb-b4 { width: 200px; height: 200px; right: 18%; bottom: 6%; animation-duration: 29s; background: radial-gradient(circle, hsl(280 80% 66% / .16), transparent 70%); }
+.sb-b5 { width: 120px; height: 120px; left: 12%; bottom: 10%; animation-duration: 34s; }
+.sb-b6 { width: 70px; height: 70px; right: 40%; bottom: 30%; animation-duration: 20s; }
+.sb-b7 { width: 180px; height: 180px; left: 72%; top: 44%; animation-duration: 40s; background: radial-gradient(circle, hsl(160 70% 50% / .14), transparent 70%); }
+.sb-b8 { width: 110px; height: 110px; left: 40%; top: 4%; animation-duration: 27s; }
+@keyframes sb-float { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(30px, -60px, 0); } }
+
+.sb-grid {
+  background:
+    radial-gradient(60% 50% at 50% 0%, hsl(var(--primary) / .14), transparent 70%),
+    hsl(var(--background));
+}
+.sb-grid::before {
+  content: ''; position: absolute; inset: 0;
+  background-image: linear-gradient(hsl(var(--foreground) / .055) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--foreground) / .055) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 85%);
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 85%);
+}
+
+.sb-waves { background: linear-gradient(180deg, hsl(var(--background)) 40%, hsl(var(--primary) / .07)), hsl(var(--background)); }
+.sb-wv { position: absolute; left: 0; bottom: 0; width: 200%; height: 34vh; will-change: transform; animation: sb-wave 48s linear infinite; }
+.sb-w1 { fill: hsl(var(--primary) / .08); }
+.sb-w2 { fill: hsl(var(--primary) / .11); animation: none; }
+@keyframes sb-wave { to { transform: translate3d(-50%, 0, 0); } }
+
+.sb-photo .sb-ph { inset: 0; background-size: cover; background-position: center; }
+.sb-photo::after { content: ''; position: absolute; inset: 0; background: hsl(var(--background) / .55); }
+html.dark .sb-photo::after { background: hsl(var(--background) / .7); }
+
+/* season (any date): soft glow of the date + its particles */
+.sb-season { background: radial-gradient(70% 55% at 10% 0%, var(--sb-glow), transparent 70%), radial-gradient(60% 50% at 95% 100%, var(--sb-glow), transparent 70%), hsl(var(--background)); }
+.sb-season .sb-snow { z-index: 0; }
+/* Natal: winter sky, red and green glows, snow */
+.sb-s-natal {
+  background:
+    radial-gradient(55% 45% at 6% 0%, rgba(224, 51, 68, .16), transparent 70%),
+    radial-gradient(50% 45% at 98% 6%, rgba(32, 142, 84, .14), transparent 70%),
+    radial-gradient(70% 40% at 50% 104%, rgba(255, 255, 255, .9), transparent 70%),
+    linear-gradient(180deg, #e7effa 0%, #f2f6fb 55%, #f8f9fc 100%);
+}
+.sb-s-natal .snw-field { --snw-dot: #a9bfdc; }
+html.dark .sb-s-natal {
+  background:
+    radial-gradient(55% 45% at 6% 0%, rgba(224, 51, 68, .2), transparent 70%),
+    radial-gradient(50% 45% at 98% 6%, rgba(32, 142, 84, .18), transparent 70%),
+    linear-gradient(180deg, #102342 0%, #0a162b 60%, #070f1f 100%);
+}
+html.dark .sb-s-natal .snw-field { --snw-dot: rgba(255, 255, 255, .75); }
+
+/* ---------- 3. Seasonal navigation ---------- */
+html[data-season] :is(.ewvon-sidebar, .ewvon-brand, .ewvon-quick-nav, .ewvon-actions):not(.ew *) {
+  --gl-bg: color-mix(in srgb, hsl(var(--card) / .6) 90%, var(--season-tint, #888));
+}
+/* thin stripe of the date under the top groups and at the bottom of the side rail */
+html[data-season] :is(.ewvon-brand, .ewvon-quick-nav, .ewvon-actions):not(.ew *) { position: relative; }
+html[data-season] :is(.ewvon-brand, .ewvon-quick-nav, .ewvon-actions):not(.ew *)::after {
+  content: ''; position: absolute; left: 18px; right: 18px; bottom: -1px; height: 3px; border-radius: 3px;
+  background: var(--season-bar); opacity: .85; pointer-events: none;
+}
+/* Natal: tinted glass + lights along the top bar + snow cap on the side rail */
+html[data-season="natal"] :is(.ewvon-sidebar, .ewvon-brand, .ewvon-quick-nav, .ewvon-actions):not(.ew *) {
+  --gl-bg: color-mix(in srgb, hsl(var(--card) / .62) 88%, rgba(224, 51, 68, .5));
+}
+html[data-season="natal"] .ewvon-topbar:not(.ew *) { position: sticky; }
+html[data-season="natal"] .ewvon-topbar:not(.ew *)::before,
+html[data-season="natal"] .ewvon-topbar:not(.ew *)::after {
+  content: ''; position: absolute; left: 96px; right: 20px; top: -12px; height: 14px; pointer-events: none;
+  background:
+    radial-gradient(circle at 9px 9px, #e03344 0 3.2px, transparent 4px),
+    radial-gradient(circle at 43px 9px, #2bb673 0 3.2px, transparent 4px),
+    radial-gradient(circle at 77px 9px, #f4c430 0 3.2px, transparent 4px),
+    radial-gradient(circle at 111px 9px, #3b82f6 0 3.2px, transparent 4px);
+  background-size: 136px 14px;
+  filter: drop-shadow(0 0 3px rgba(255, 210, 120, .7));
+}
+html[data-season="natal"] .ewvon-topbar:not(.ew *)::before {
+  /* the wire */
+  background: radial-gradient(70px 9px at 34px 0, transparent 7px, hsl(var(--foreground) / .25) 7.5px, transparent 8.5px) 0 0 / 68px 14px;
+  filter: none; top: -10px;
+}
+html[data-season="natal"] .ewvon-topbar:not(.ew *)::after { animation: sb-twinkle 2.4s ease-in-out infinite alternate; }
+@keyframes sb-twinkle { 0%, 30% { opacity: 1; } 100% { opacity: .35; } }
+html[data-season="natal"] .ewvon-sidebar:not(.ew *)::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 16px; pointer-events: none; z-index: 2;
+  background:
+    radial-gradient(9px 7px at 12px 4px, #fff 96%, transparent 100%),
+    radial-gradient(11px 8px at 28px 3px, #fff 96%, transparent 100%),
+    radial-gradient(9px 7px at 44px 5px, #fff 96%, transparent 100%),
+    linear-gradient(#fff, #fff) 0 0 / 100% 5px no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(40, 70, 110, .25));
+}
+html[data-season="natal"] .ewvon-sidebar:not(.ew *)::after {
+  content: ''; position: absolute; left: 14px; right: 14px; bottom: 6px; height: 3px; border-radius: 3px; background: var(--season-bar); opacity: .85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb *, .sb, html[data-season] .ewvon-topbar::after { animation: none !important; }
+}
+@media (max-width: 767px) { .sb { display: none; } }
+
+/* previews in Personalização › Fundo */
+.sb.sb-prev { position: relative; inset: auto; z-index: 0; height: 64px; border-radius: 10px; border: 1px solid hsl(var(--border) / .6); }
+.sb.sb-prev i { animation-duration: 12s; }
+.sb-prev .sb-a1, .sb-prev .sb-a2 { width: 160px; height: 160px; left: -40px; top: -70px; }
+.sb-prev .sb-a2 { left: auto; right: -50px; top: -30px; }
+.sb-prev .sb-b { transform: scale(.35); transform-origin: 0 0; animation: none; }
+.sb-prev .sb-wv { height: 40%; }
+.sb-prev-card { position: absolute; left: 14px; right: 14px; top: 16px; bottom: 0; border-radius: 8px 8px 0 0; background: hsl(var(--card) / .9); z-index: 1; }

@@ -1,5 +1,6 @@
 import { Snowfall } from '@/components/seasonal/Snowfall';
 import { seasonTheme } from '@/lib/season';
+import { useShellLook } from '@/lib/shellLook';
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
@@ -69,6 +70,7 @@ function statusColorFor(name: string, index: number) {
 
 export function HomeSection({ onNavigate }: HomeSectionProps) {
   const [season] = useState(() => seasonTheme());
+  const shellBg = useShellLook().effective; // the shell already snows behind everything when its seasonal background is on
   const { profile, sector } = useAuth();
   const { todayMessages } = useTodayMessages();
   const { announcements } = useAnnouncements();
@@ -176,7 +178,7 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
   return (
     <div className="ewvon-home relative isolate mx-auto w-full max-w-[1680px] space-y-4 p-3 sm:p-5 lg:p-6">
       {/* Seasonal theme (src/lib/season.ts): a few faint pieces behind the cards */}
-      {season ? <Snowfall subtle kind={season.home.kind} count={Math.round(season.home.count * 1.4)} colors={season.colors} /> : null}
+      {season && shellBg !== 'season' ? <Snowfall subtle kind={season.home.kind} count={Math.round(season.home.count * 1.4)} colors={season.colors} /> : null}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
