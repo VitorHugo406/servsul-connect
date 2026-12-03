@@ -1491,7 +1491,7 @@ export default function EwwonApp() {
                 setTasksOn((t) => ({ ...t, [cur.key]: { enabled: v, manage: true } }));
                 void sv(CT.setTasksEnabled(chatKeyFor(cur), v, boot.companyId).then(() => true)).then((ok) => { if (ok === undefined) setTasksOn((t) => ({ ...t, [cur.key]: { enabled: !v, manage: true } })); });
                 toast(v ? 'Tarefas pelo chat ativadas' : 'Tarefas pelo chat desativadas');
-              }} isMuted={isMuted(cur)} onMute={(on, dur) => { setMute(cur, on, dur); toast(on ? 'Conversa silenciada' : 'Notificações reativadas'); }} onSet={(patch) => setChatSet(cur, patch)} onClose={() => setSheetOn(false)} /> : null}
+              }} onDeleted={() => { const k = cur.key; setSheetOn(false); closeRoom(); setChats((cs) => cs.filter((x) => x.key !== k)); }} isMuted={isMuted(cur)} onMute={(on, dur) => { setMute(cur, on, dur); toast(on ? 'Conversa silenciada' : 'Notificações reativadas'); }} onSet={(patch) => setChatSet(cur, patch)} onClose={() => setSheetOn(false)} /> : null}
             </div>
           </div>
           <ImageViewer media={viewer} onClose={() => setViewer(null)} />
@@ -1676,7 +1676,7 @@ function Bubble({ m, sender, group, picking, onPick, onReact, onProfile, onImage
   );
 }
 
-function ChatSheet({ c, api, P, tasks, onTasks, isMuted, onMute, onSet, onClose }: { c: Chat; api: EwApi; P: Record<string, Person>; tasks?: { enabled: boolean; manage: boolean }; onTasks: (v: boolean) => void; isMuted: boolean; onMute: (on: boolean, dur: number) => void; onSet: (p: Partial<Chat['set']>) => void; onClose: () => void }) {
+function ChatSheet({ c, api, P, tasks, onTasks, isMuted, onMute, onSet, onClose, onDeleted }: { onDeleted?: () => void; c: Chat; api: EwApi; P: Record<string, Person>; tasks?: { enabled: boolean; manage: boolean }; onTasks: (v: boolean) => void; isMuted: boolean; onMute: (on: boolean, dur: number) => void; onSet: (p: Partial<Chat['set']>) => void; onClose: () => void }) {
   const e = c.p ? P[c.p] : null;
   const pr = c.g ? c.mem.filter((id) => P[id] && P[id].st !== 'fora') : [];
   const s = c.set;
@@ -1719,6 +1719,12 @@ function ChatSheet({ c, api, P, tasks, onTasks, isMuted, onMute, onSet, onClose 
       <Tg id="mute" t="Silenciar notificações" d="Não receber alertas desta conversa" on={isMuted} onChange={(v) => onMute(v, s.muteDur ?? 2)} />
       <div className="sl" style={{ marginTop: 12 }}>Silenciar por</div>
       <Seg id="muteDur" items={['1 hora', '8 horas', 'Até eu reativar']} value={s.muteDur ?? 2} onChange={(v) => { if (isMuted) onMute(true, v); else onSet({ muteDur: v }); }} />
+      {c.kind === 'group' && c.canEdit ? <button className="btn full ewx-delgrp" onClick={async () => {
+        const ok = await appConfirm({ title: 'Excluir grupo', message: `O grupo "${c.n}" será excluído para todos, com as mensagens e os arquivos. Não dá para desfazer.`, confirmText: 'Excluir', danger: true });
+        if (!ok) return;
+        try { await D.deleteGroup(c); api.toast('Grupo excluído'); onDeleted?.(); }
+        catch { api.toast('Não foi possível excluir o grupo'); }
+      }}><I n="trash" />Excluir grupo</button> : null}
       <button className="btn sec full ewx-close" onClick={onClose}>Fechar</button>
     </>
   );

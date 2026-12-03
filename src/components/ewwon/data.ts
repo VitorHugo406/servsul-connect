@@ -628,6 +628,12 @@ export async function addGroupMember(chat: Chat, person: Person, meId: string, w
   void meId;
 }
 
+/** Deletes the whole group (group admins only, checked on the server). */
+export async function deleteGroup(chat: Chat) {
+  const r = await sb.rpc('delete_private_group', { _group_id: chat.id });
+  if (r.error) throw r.error;
+}
+
 export async function removeGroupMember(chat: Chat, personId: string) {
   const r = await sb.from('private_group_members').delete().eq('group_id', chat.id).eq('profile_id', personId);
   if (r.error) throw r.error;

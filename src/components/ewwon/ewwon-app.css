@@ -738,3 +738,8 @@ html body .ew .ewx-ment::-webkit-scrollbar-thumb { background: color-mix(in srgb
 .ew .mact .btn { border-radius: 16px; padding: 13px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; white-space: nowrap; }
 .ew .mact .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
 .ew .mact .btn:disabled { opacity: .6; }
+
+/* Configurações do grupo › "Excluir grupo" (group admins): solid red, 16px corners like the other main buttons */
+.ew .ewx-delgrp { margin-top: 18px; border-radius: 16px; padding: 13px 16px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #e5484d; color: #fff; }
+.ew .ewx-delgrp svg { width: 18px; height: 18px; }
+.ew .ewx-delgrp + .ewx-close { margin-top: 10px; }

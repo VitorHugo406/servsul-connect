@@ -334,9 +334,11 @@ export function ChatSection({ globalSearch = '' }: { globalSearch?: string }) {
     try { const v = sessionStorage.getItem('ewvon:open-dm'); if (v) { sessionStorage.removeItem('ewvon:open-dm'); go(v); } } catch { /* storage off */ }
     const h = (e: Event) => { try { sessionStorage.removeItem('ewvon:open-dm'); } catch { /* storage off */ } go((e as CustomEvent<string>).detail); };
     window.addEventListener('ewvon:open-dm', h);
+    const gone = (e: Event) => { const id = (e as CustomEvent<string>).detail; setSelectedGroupId((cur) => (cur === id ? null : cur)); refetchGroups(); };
+    window.addEventListener('ewvon:group-deleted', gone);
     // group invite accepted on the PC (Index): open that group
     try { const g = sessionStorage.getItem('ewvon:open-group'); if (g) { sessionStorage.removeItem('ewvon:open-group'); setChatMode('groups'); setSelectedGroupId(g); setSelectedUserId(null); } } catch { /* storage off */ }
-    return () => window.removeEventListener('ewvon:open-dm', h);
+    return () => { window.removeEventListener('ewvon:open-dm', h); window.removeEventListener('ewvon:group-deleted', gone); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (sectorsLoading) return <div className="flex h-full flex-col p-4 gap-4"><div className="glass-shimmer h-10 w-full rounded-xl" /><ListSkeleton rows={6} /></div>;
