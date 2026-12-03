@@ -150,3 +150,10 @@ html.dark .chat-thread[data-bubble="bw"] .chat-bubble-outgoing { background: #f2
 html.dark .chat-thread[data-bubble="bw"] .chat-bubble-outgoing :is(.chat-message-text, .chat-message-text *, p, span):not(.chat-mention) { color: #111214 !important; }
 html.dark .chat-thread[data-bubble="bw"] .chat-bubble-outgoing .chat-message-meta, html.dark .chat-thread[data-bubble="bw"] .chat-bubble-outgoing .chat-message-meta * { color: rgba(17,18,20,.6) !important; }
 html.dark .chat-thread[data-bubble="bw"] .chat-bubble-outgoing a { color: #111214 !important; }
+/* call info inside your own coloured bubble: the card has a neutral background, so its text follows the theme, not the bubble */
+html body .chat-thread[data-bubble] .chat-bubble-outgoing .ewvon-callcard .ewvon-callcard-tx :is(b, small, span):not(.chat-mention) { color: hsl(var(--foreground)) !important; }
+html body .chat-thread[data-bubble] .chat-bubble-outgoing .ewvon-callcard .ewvon-callcard-tx small { color: hsl(var(--muted-foreground)) !important; }
+html body .chat-thread[data-bubble] .chat-bubble-outgoing .ewvon-callcard.is-missed .ewvon-callcard-tx b { color: #dc2626 !important; }
+html.dark body .chat-thread[data-bubble] .chat-bubble-outgoing .ewvon-callcard.is-missed .ewvon-callcard-tx b { color: #f87171 !important; }
+html body .chat-thread[data-bubble] .chat-bubble-outgoing:has(.ewvon-callcard) .chat-message-meta,
+html body .chat-thread[data-bubble] .chat-bubble-outgoing:has(.ewvon-callcard) .chat-message-meta * { color: hsl(var(--muted-foreground)) !important; }
