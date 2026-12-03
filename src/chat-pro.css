@@ -157,3 +157,6 @@ html body .chat-thread[data-bubble] .chat-bubble-outgoing .ewvon-callcard.is-mis
 html.dark body .chat-thread[data-bubble] .chat-bubble-outgoing .ewvon-callcard.is-missed .ewvon-callcard-tx b { color: #f87171 !important; }
 html body .chat-thread[data-bubble] .chat-bubble-outgoing:has(.ewvon-callcard) .chat-message-meta,
 html body .chat-thread[data-bubble] .chat-bubble-outgoing:has(.ewvon-callcard) .chat-message-meta * { color: hsl(var(--muted-foreground)) !important; }
+
+/* Comunicados (system sender): every corner equal, no 'who typed' corner */
+.chat-bubble.chat-bubble-sys { border-radius: 20px !important; }
