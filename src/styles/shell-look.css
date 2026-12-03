@@ -324,3 +324,12 @@ html:has([data-ui="dialog"][data-side], [data-ui="sheet"][data-panel]) :is(.sb, 
 html:has([data-ui="dialog"][data-side], [data-ui="sheet"][data-panel]) :is(.sb, .sb *, .snw-field, .snw-field *) { animation-play-state: paused !important; }
 html[data-fx-lite] :is(.sb, .sb *, .snw-field, .snw-field *, .ewvon-topbar::after) { animation: none !important; }
 html[data-fx-lite] .ewvon-topbar::after { animation: none !important; }
+
+/* Performance (03/12/2026, owner: Início cards "not scrolling at the same speed"): NO live backdrop blur on anything that
+   scrolls inside the main panel — big blurred panels over the animated season particles re-blurred on every scroll
+   frame and drifted apart. The veil colours above already give the glass look. Kanban columns/alternative views keep the
+   blur the person chose in the mural's Personalização (Vidro / Sólido). */
+html .ewvon-main:not(.ew *) :is(.ewvon-glass-panel, .ewvon-glass-card, .ewvon-desktop-hero, [data-ui="card"], .dk-panel, .rh-side, .rh-body, .sg-list, .sg-form, .gp-list, .gp-main, .mp-card, .cm-wrap, .nt-side, .nt-main),
+html .ewvon-main:not(.ew *) .ewvon-home * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html:not(.dark) .ewvon-main:not(.ew *) :is(.ewvon-glass-panel, .ewvon-glass-card) { background: hsl(var(--card-solid) / .62) !important; }
+html.dark .ewvon-main:not(.ew *) :is(.ewvon-glass-panel, .ewvon-glass-card) { background: hsl(var(--card-solid) / .55) !important; }
