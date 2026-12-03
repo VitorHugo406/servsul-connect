@@ -72,7 +72,7 @@ import {
 } from '@/components/tasks/taskConstants';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { CheckSquare, CheckCircle2, CalendarRange, Columns3, ArrowLeftRight, ChevronUp, Maximize2, Minimize2 } from 'lucide-react';
+import { CheckSquare, CheckCircle2, CalendarRange, Columns3, ArrowLeftRight, ChevronUp, Maximize2, Minimize2, CopyPlus } from 'lucide-react';
 import { appConfirm } from '@/lib/appDialog';
 import { TrashList } from '@/components/tasks/TrashList';
 import { useDbFeature } from '@/hooks/useDbFeature';
@@ -2383,9 +2383,16 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                   {/* Footer: add card / template */}
                   <div className="kb-colfoot">
                     {(column as any).is_template_column ? (
-                      <button type="button" className="kb-addbtn" onClick={() => openCreateTemplate(column.id)}>
-                        <Plus className="h-3.5 w-3.5" /> Adicionar template
-                      </button>
+                      <>
+                        <button type="button" className="kb-addbtn" onClick={() => openCreateTemplate(column.id)}>
+                          <Plus className="h-3.5 w-3.5 shrink-0" /> Adicionar template
+                        </button>
+                        {templateTasks.some(t => t.status === column.id) && (
+                          <button type="button" className="kb-addbtn kb-addbtn-ic" title="Duplicar todos os cards" aria-label="Duplicar todos os cards" onClick={() => setDupAllColumn(column)}>
+                            <CopyPlus className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </>
                     ) : (
                       <>
                         <button type="button" className="kb-addbtn" onClick={() => openCreateTask(column.id)}>
