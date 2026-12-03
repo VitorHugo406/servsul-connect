@@ -8,12 +8,13 @@ import { BoardExtrasProvider, useBoardExtras, fieldText } from '@/hooks/useBoard
 import { TemplatesDialog } from '@/components/tasks/TemplatesDialog';
 import { CustomFieldsDialog } from '@/components/tasks/CustomFieldsDialog';
 import { BoardAltView, type BoardViewMode } from '@/components/tasks/BoardAltViews';
-import { List as ListIcon, CalendarDays as CalDaysIcon, Check, SlidersHorizontal, GanttChart, Lock as LockIcon, BarChart3, Users2, Wand2, ChevronDown, Sparkles, ListPlus } from 'lucide-react';
+import { List as ListIcon, CalendarDays as CalDaysIcon, Check, MoreHorizontal, SlidersHorizontal, GanttChart, Lock as LockIcon, BarChart3, Users2, Wand2, ChevronDown, Sparkles, ListPlus } from 'lucide-react';
 import { BoardSummaryDialog, CardsFromTextDialog } from '@/components/tasks/BoardAiDialogs';
 import { ImportBoardDialog } from '@/components/tasks/ImportBoardDialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import { useWarRoomLockedTasks } from '@/hooks/useWarRooms';
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useLayoutEffect } from 'react';
+import '@/styles/kanban.css';
 import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import plannerEmptyIllustration from '@/assets/planner-empty-illustration.png';
@@ -401,9 +402,10 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
   const [showLabelPicker, setShowLabelPicker] = useState<string | null>(null); // task id
   const [selectedTask, setSelectedTask] = useState<BoardTask | null>(null);
   const [targetColumn, setTargetColumn] = useState<string>('');
-  const [draggedTask, setDraggedTask] = useState<BoardTask | null>(null);
-  const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
-  const [dragOverPosition, setDragOverPosition] = useState<number | null>(null);
+  // Drag state lives in refs + DOM classes: dragging never re-renders the board.
+  const dragRef = useRef<{ task: BoardTask; gx: number; gy: number; el: HTMLElement } | null>(null);
+  const overRef = useRef<{ col: HTMLElement | null; card: HTMLElement | null; cls: string }>({ col: null, card: null, cls: '' });
+  const flyRef = useRef<{ id: string; x: number; y: number; t: number } | null>(null);
   const [showDuplication, setShowDuplication] = useState<BoardTask | null>(null);
   const [dupTargetColumn, setDupTargetColumn] = useState('');
   const [dupFrequency, setDupFrequency] = useState<string>('daily');
@@ -1116,33 +1118,70 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
     } catch (err) { console.error('Error applying auto subtasks:', err); }
   };
 
-  // Drag and drop
+  // Drag and drop (no React state while dragging: highlights are DOM classes, the drop is optimistic)
+  const clearOver = () => {
+    const o = overRef.current;
+    o.col?.classList.remove('kb-col-over');
+    if (o.card && o.cls) o.card.classList.remove(o.cls);
+    overRef.current = { col: null, card: null, cls: '' };
+  };
   const handleDragStart = (e: React.DragEvent, task: BoardTask) => {
     if (warLocks.has(task.id)) { e.preventDefault(); toast.error('Card controlado pela War Room: não pode ser movido enquanto ela estiver ativa.'); return; }
-    setDraggedTask(task);
+    const el = e.currentTarget as HTMLElement;
+    const r = el.getBoundingClientRect();
+    dragRef.current = { task, gx: e.clientX - r.left, gy: e.clientY - r.top, el };
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', task.id);
+    try { e.dataTransfer.setDragImage(el, e.clientX - r.left, e.clientY - r.top); } catch { /* old browsers */ }
+    // after the browser took the drag snapshot
+    requestAnimationFrame(() => { if (dragRef.current?.el === el) el.classList.add('kb-src'); });
   };
-  const handleDragOver = (e: React.DragEvent, colId: string, position?: number) => {
+  /** Insert index for a drop on a card: before it in the upper half, after it in the lower half. */
+  const dropIndex = (e: React.DragEvent, index: number) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return e.clientY > r.top + r.height / 2 ? index + 1 : index;
+  };
+  const handleDragOver = (e: React.DragEvent, _colId: string, position?: number) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-    setDragOverColumn(colId);
-    if (position !== undefined) setDragOverPosition(position);
+    const target = e.currentTarget as HTMLElement;
+    const col = target.closest('[data-kb-col]') as HTMLElement | null;
+    const o = overRef.current;
+    if (o.col !== col) { o.col?.classList.remove('kb-col-over'); col?.classList.add('kb-col-over'); o.col = col; }
+    const card = position !== undefined ? target : null;
+    const cls = card ? (dropIndex(e, position!) > position! ? 'kb-ins-after' : 'kb-ins-before') : '';
+    if (o.card !== card || o.cls !== cls) {
+      if (o.card && o.cls) o.card.classList.remove(o.cls);
+      if (card && cls && card !== dragRef.current?.el) card.classList.add(cls);
+      o.card = card; o.cls = cls;
+    }
   };
-  const handleDragLeave = () => { setDragOverColumn(null); setDragOverPosition(null); };
+  const handleDragLeave = (e: React.DragEvent) => {
+    const col = e.currentTarget as HTMLElement;
+    const to = e.relatedTarget as Node | null;
+    if (to && col.contains(to)) return;
+    if (overRef.current.col === col) clearOver();
+  };
   const handleDrop = (e: React.DragEvent, colId: string, position?: number) => {
     e.preventDefault();
-    setDragOverColumn(null); setDragOverPosition(null);
-    if (!draggedTask) return;
-    const task = draggedTask;
-    // The visual state is released immediately; everything else runs in background.
-    setDraggedTask(null);
+    clearOver();
+    const d = dragRef.current;
+    if (!d) return;
+    dragRef.current = null;
+    d.el.classList.remove('kb-src');
+    const task = d.task;
+    // The card lands where it was released and glides into its slot (transform only).
+    flyRef.current = { id: task.id, x: e.clientX - d.gx, y: e.clientY - d.gy, t: performance.now() };
 
     if (task.status === colId && position !== undefined) {
-      void reorderInColumn(task.id, position);
+      const list = tasksByColumn.get(colId) || [];
+      const cur = list.findIndex((t) => t.id === task.id);
+      const to = cur >= 0 && position > cur ? position - 1 : position;
+      if (to === cur) { flyRef.current = { ...flyRef.current, t: performance.now() }; setFlyTick((n) => n + 1); return; }
+      void reorderInColumn(task.id, to);
       return;
     }
-    if (task.status === colId) return;
+    if (task.status === colId) { setFlyTick((n) => n + 1); return; }
     moveToColumn(task, colId, position);
   };
   /** Same move the kanban drag does (workflow rules, column automations, conclusion data, activity log). */
@@ -1218,7 +1257,31 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
     })();
   };
 
-  const handleDragEnd = () => { setDraggedTask(null); setDragOverColumn(null); setDragOverPosition(null); };
+  const handleDragEnd = () => {
+    clearOver();
+    const d = dragRef.current;
+    if (d) { d.el.classList.remove('kb-src'); dragRef.current = null; }
+  };
+  const [, setFlyTick] = useState(0);
+  useLayoutEffect(() => {
+    const f = flyRef.current;
+    if (!f) return;
+    if (performance.now() - f.t > 1200) { flyRef.current = null; return; }
+    const el = document.querySelector(`[data-task-id="${f.id}"]`) as HTMLElement | null;
+    if (!el) return;
+    flyRef.current = null;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const r = el.getBoundingClientRect();
+    const dx = f.x - r.left, dy = f.y - r.top;
+    if (Math.abs(dx) + Math.abs(dy) < 2) return;
+    el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) rotate(1.2deg) scale(1.02)`, boxShadow: '0 18px 36px -12px rgba(15,23,42,.35)' },
+        { transform: 'none', boxShadow: '0 1px 2px rgba(15,23,42,.05)' },
+      ],
+      { duration: 300, easing: 'cubic-bezier(.22,1,.36,1)' },
+    );
+  });
 
   const effBg = effectiveBoardBg(board);
   const boardBg = getBoardBg(effBg);
@@ -1931,20 +1994,22 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
             <div className="inline-flex gap-4 h-full items-start">
             {columns.map((column) => {
               const colTasks = tasksByColumn.get(column.id) || [];
+              const colLate = column.is_conclusion ? 0 : colTasks.reduce((n, t) => n + (!t.completed_at && t.due_date && new Date(t.due_date).setHours(23, 59, 59, 999) < Date.now() ? 1 : 0), 0);
               return (
                 <div
                   key={column.id}
+                  data-kb-col={column.id}
+                  style={{ '--c': column.color || '#64748b' } as React.CSSProperties}
                   className={cn(
-                    'rounded-xl transition-colors flex flex-col overflow-hidden',
-                    isMobile ? 'w-full' : 'w-[280px] flex-shrink-0 max-h-full',
-                    dragOverColumn === column.id ? 'bg-primary/10 ring-2 ring-primary/30' : 'bg-background/60 backdrop-blur-sm'
+                    'kb-col flex flex-col overflow-hidden',
+                    isMobile ? 'w-full' : 'w-[284px] flex-shrink-0 max-h-full',
                   )}
                   onDragOver={(e) => handleDragOver(e, column.id)}
                   onDragLeave={handleDragLeave}
                   onDrop={(e) => handleDrop(e, column.id)}
                 >
-                  <div className="flex items-center gap-2 p-3 border-b border-border">
-                    <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: column.color }} />
+                  <div className="kb-head">
+                    <span className="kb-dot" />
                     {editingColumnId === column.id ? (
                       <div className="flex items-center gap-1 flex-1">
                         <Input
@@ -1963,23 +2028,27 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                       </div>
                     ) : (
                       <h3
-                        className={cn("font-semibold text-foreground text-sm flex-1 truncate transition-colors", isAdminOrOwner && "cursor-pointer hover:text-primary")}
+                        className={cn("kb-title", isAdminOrOwner && "cursor-pointer")}
                         onDoubleClick={() => { if (isAdminOrOwner) { setEditingColumnId(column.id); setEditColumnTitle(column.title); } }}
                         title={isAdminOrOwner ? "Clique duplo para renomear" : column.title}
                       >
-                        {column.title}
+                        <span className="truncate">{column.title}</span>
+                        <span className="kb-count">{colTasks.length}</span>
+                        {colLate > 0 && <span className="kb-sub kb-late" title={`${colLate} card${colLate > 1 ? 's' : ''} atrasado${colLate > 1 ? 's' : ''} nesta coluna`}><AlertTriangle className="h-3 w-3 mr-0.5" />{colLate}</span>}
                       </h3>
                     )}
                     {column.is_conclusion && (
-                      <Badge variant="outline" className="text-[9px] border-green-500 text-green-600">✓ Conclusão</Badge>
+                      <span className="kb-tag kb-tag-done" title="Coluna de conclusão"><Check className="h-3 w-3" /></span>
                     )}
                     {(column as any).is_template_column && (
-                      <Badge variant="outline" className="text-[9px] border-amber-500 text-amber-600">Template</Badge>
+                      <span className="kb-tag kb-tag-tpl">Modelo</span>
                     )}
-                    <Badge variant="secondary" className="text-xs">{colTasks.length}</Badge>
+                    {!(column as any).is_template_column && (
+                      <button type="button" className="kb-iconbtn" title="Adicionar card" onClick={() => openCreateTask(column.id)}><Plus className="h-3.5 w-3.5" /></button>
+                    )}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-6 w-6"><MoreVertical className="h-3 w-3" /></Button>
+                        <button type="button" className="kb-iconbtn" title="Opções da coluna"><MoreHorizontal className="h-3.5 w-3.5" /></button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => openCreateTask(column.id)}>
@@ -2021,7 +2090,7 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                     </DropdownMenu>
                   </div>
 
-                  <div className="p-2 space-y-2 min-h-[110px] flex-1 overflow-y-auto task-col-scroll">
+                  <div className="kb-list min-h-[110px] flex-1 overflow-y-auto task-col-scroll">
                     {colTasks.map((task, index) => {
                       const cover = getCoverDisplay(task.cover_image);
                       const isTaskCompleted = !!task.completed_at || conclusionColumnIds.includes(task.status);
@@ -2030,39 +2099,51 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                       return (
                         <div
                           key={task.id}
+                          data-task-id={task.id}
                           draggable={!warLocks.has(task.id)}
                           onDragStart={(e) => handleDragStart(e, task)}
                           onDragEnd={handleDragEnd}
                           onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); handleDragOver(e, column.id, index); }}
-                          onDrop={(e) => { e.stopPropagation(); handleDrop(e, column.id, index); }}
+                          onDrop={(e) => { e.stopPropagation(); handleDrop(e, column.id, dropIndex(e, index)); }}
                           onClick={() => { setSelectedTask(task); setShowTaskDetail(true); }}
                           className={cn(
-                            'bg-card rounded-lg shadow-sm border border-border cursor-pointer hover:shadow-md transition-all group/card relative',
-                            draggedTask?.id === task.id && 'opacity-50 scale-95',
-                            dragOverColumn === column.id && dragOverPosition === index && 'ring-2 ring-primary',
+                            'kb-card group/card',
+                            cover.type !== 'none' && 'kb-has-cover',
+                            isTaskCompleted && 'kb-done',
                             task.is_emergency && 'emergency-card'
                           )}
                         >
                           {/* Cover */}
-                          {cover.type === 'color' && <div className={cn('h-8 rounded-t-lg', cover.value)} />}
+                          {cover.type === 'color' && <div className={cn('kb-cover-c', cover.value)} />}
                           {cover.type === 'image' && (
-                            <div className="h-28 rounded-t-lg overflow-hidden">
+                            <div className="kb-cover-i">
                               <SignedStorageImage url={cover.value} alt="Capa" className="w-full h-full object-cover" />
                             </div>
                           )}
 
-                          <div className="px-2 py-1.5">
+                          <div className="kb-body">
+                            {/* Meta: number + due date */}
+                            <div className="kb-meta">
+                              <span className="kb-num">#{task.task_number}</span>
+                              {dueInfo && (
+                                <span className={cn('kb-due', dueInfo.color)}>
+                                  <dueInfo.icon className="h-3 w-3" />
+                                  {dueInfo.label}
+                                </span>
+                              )}
+                            </div>
+
                             {/* Labels */}
                             {taskLabelsForCard.length > 0 && (
-                              <div className="flex flex-wrap gap-1 mb-1 cursor-pointer" onClick={(e) => { e.stopPropagation(); setExpandedLabels(!expandedLabels); }}>
+                              <div className="flex flex-wrap gap-1 mb-1.5 cursor-pointer" onClick={(e) => { e.stopPropagation(); setExpandedLabels(!expandedLabels); }}>
                                 {taskLabelsForCard.map(l => (
                                   <span
                                     key={l.id}
                                     className={cn(
-                                      'rounded-[4px] transition-all',
+                                      'rounded-[4px]',
                                       expandedLabels
                                         ? 'inline-flex items-center h-5 px-2 text-[11px] font-bold text-white'
-                                        : 'inline-block w-10 h-2'
+                                        : 'inline-block w-9 h-[6px]'
                                     )}
                                     style={{ backgroundColor: l.color }}
                                     title={l.name}
@@ -2073,94 +2154,76 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                               </div>
                             )}
 
-                            {/* Title with hover completion dot */}
-                            <div className="flex items-start gap-0 group-hover/card:gap-1.5 transition-all duration-200 mb-1.5">
+                            {/* Title with completion button */}
+                            <div className="kb-titlerow">
                               {isTaskCompleted ? (
-                                <div className="w-4 h-4 mt-0.5 min-w-[16px] rounded-full bg-green-500 flex items-center justify-center flex-shrink-0 opacity-0 group-hover/card:opacity-100 transition-all duration-200">
-                                  <CheckCircle2 className="h-3 w-3 text-white" />
-                                </div>
+                                <span className="kb-check kb-check-on" title="Concluída"><Check className="h-3 w-3" /></span>
                               ) : (
                                 <button
+                                  type="button"
                                   onClick={(e) => { e.stopPropagation(); handleQuickComplete(task); }}
-                                  className="w-0 h-4 mt-0.5 group-hover/card:w-4 min-w-0 group-hover/card:min-w-[16px] opacity-0 group-hover/card:opacity-100 transition-all duration-200 rounded-full border-2 border-muted-foreground/30 flex-shrink-0 hover:!border-green-500 hover:!bg-green-500/20"
+                                  className="kb-check"
                                   title="Marcar como concluída"
-                                />
+                                ><Check className="h-3 w-3" /></button>
                               )}
-                              <h4 className="font-normal text-sm text-foreground leading-snug">{task.title}</h4>
+                              <h4 className="kb-ttl">{task.title}</h4>
                             </div>
 
-                            {/* Bottom row: badges + avatar */}
-                            <div className="flex items-center gap-1 flex-nowrap min-w-0 [&>*]:shrink-0">
-                              <span className="text-[10px] text-muted-foreground font-medium">#{task.task_number}</span>
-                              {dueInfo && (
-                                <span className={cn('inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full font-medium', dueInfo.color)}>
-                                  <dueInfo.icon className="h-2.5 w-2.5" />
-                                  {dueInfo.label}
-                                </span>
-                              )}
+                            {/* Footer: indicators + people */}
+                            <div className="kb-foot">
                               {(() => { const sc = subtaskCounts[task.id]; return sc && sc.total > 0 ? (
-                                <span className={cn('inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full font-medium', sc.completed === sc.total ? 'text-green-600 bg-green-500/10' : 'text-muted-foreground bg-muted')}>
-                                  <CheckCircle2 className="h-2.5 w-2.5" /> {sc.completed}/{sc.total}
+                                <span className={cn('kb-chip', sc.completed === sc.total && 'kb-chip-ok')} title="Checklist">
+                                  <CheckCircle2 className="h-3 w-3" /> {sc.completed}/{sc.total}
                                 </span>
                               ) : null; })()}
                               {!isTaskCompleted && openBlocker(task.id) ? (
-                                <span className="inline-flex items-center text-amber-600" title={`Bloqueado: espera o card #${openBlocker(task.id)?.task_number}`}><LockIcon className="h-3 w-3" /></span>
+                                <span className="kb-chip kb-chip-warn" title={`Bloqueado: espera o card #${openBlocker(task.id)?.task_number}`}><LockIcon className="h-3 w-3" /></span>
                               ) : null}
                               {extras?.approvals.has(task.id) ? (
-                                <span className="inline-flex items-center rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" title="Aguardando aprovação">Aprovação</span>
+                                <span className="kb-chip kb-chip-warn" title="Aguardando aprovação">Aprovação</span>
                               ) : null}
-                              {extras?.fields.filter((f) => f.show_on_card).map((f) => ({ f, v: fieldText(f, extras.valueOf(task.id, f.id)) })).filter((x) => x.v).slice(0, 1).map(({ f, v }) => <span key={f.id} className="!shrink min-w-0 max-w-[72px] truncate text-[10px] text-muted-foreground" title={`${f.name}: ${v}`}>{v}</span>)}
+                              {extras?.fields.filter((f) => f.show_on_card).map((f) => ({ f, v: fieldText(f, extras.valueOf(task.id, f.id)) })).filter((x) => x.v).slice(0, 1).map(({ f, v }) => <span key={f.id} className="kb-chip !shrink min-w-0 max-w-[130px]" title={`${f.name}: ${v}`}><span className="truncate">{v}</span></span>)}
                               <div className="flex-1" />
                               {/* Additional Assignees */}
                               {(() => {
                                 const extraAssignees = getTaskAssignees(task.id);
                                 if (extraAssignees.length === 0) return null;
                                 return (
-                                  <div className="flex -space-x-1">
+                                  <div className="flex -space-x-1.5">
                                     {extraAssignees.slice(0, 2).map(a => (
-                                      <Tooltip key={a.id}>
-                                        <TooltipTrigger asChild>
-                                          <Avatar className="h-5 w-5 ring-1 ring-background">
-                                            <AvatarImage src={a.profile?.avatar_url || ''} />
-                                            <AvatarFallback className="text-[7px] bg-primary/80 text-primary-foreground">
-                                              {getInitials(a.profile?.display_name || a.profile?.name || 'U')}
-                                            </AvatarFallback>
-                                          </Avatar>
-                                        </TooltipTrigger>
-                                        <TooltipContent className="text-xs">{a.profile?.display_name || a.profile?.name}</TooltipContent>
-                                      </Tooltip>
+                                      <Avatar key={a.id} className="h-6 w-6 kb-av" title={a.profile?.display_name || a.profile?.name || ''}>
+                                        <AvatarImage src={a.profile?.avatar_url || ''} />
+                                        <AvatarFallback className="text-[8px] bg-primary/80 text-primary-foreground">
+                                          {getInitials(a.profile?.display_name || a.profile?.name || 'U')}
+                                        </AvatarFallback>
+                                      </Avatar>
                                     ))}
                                     {extraAssignees.length > 2 && (
-                                      <Avatar className="h-5 w-5 ring-1 ring-background">
-                                        <AvatarFallback className="text-[7px] bg-muted text-muted-foreground">+{extraAssignees.length - 2}</AvatarFallback>
+                                      <Avatar className="h-6 w-6 kb-av">
+                                        <AvatarFallback className="text-[8px] bg-muted text-muted-foreground">+{extraAssignees.length - 2}</AvatarFallback>
                                       </Avatar>
                                     )}
                                   </div>
                                 );
                               })()}
                               {task.assignee && (
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Avatar className="h-6 w-6 ring-1 ring-border">
-                                      <AvatarImage src={task.assignee.avatar_url || ''} />
-                                      <AvatarFallback className="text-[8px] bg-primary/80 text-primary-foreground">
-                                        {getInitials(task.assignee.display_name || task.assignee.name)}
-                                      </AvatarFallback>
-                                    </Avatar>
-                                  </TooltipTrigger>
-                                  <TooltipContent>{task.assignee.display_name || task.assignee.name}</TooltipContent>
-                                </Tooltip>
+                                <Avatar className="h-6 w-6 kb-av" title={task.assignee.display_name || task.assignee.name}>
+                                  <AvatarImage src={task.assignee.avatar_url || ''} />
+                                  <AvatarFallback className="text-[8px] bg-primary/80 text-primary-foreground">
+                                    {getInitials(task.assignee.display_name || task.assignee.name)}
+                                  </AvatarFallback>
+                                </Avatar>
                               )}
                             </div>
                           </div>
 
                           {/* Quick action on hover */}
-                          <div className={cn("absolute top-1 right-1 opacity-0 group-hover/card:opacity-100 transition-opacity", warLocks.has(task.id) && "hidden")}>
+                          <div className={cn("kb-more", warLocks.has(task.id) && "hidden")}>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                                <Button variant="secondary" size="icon" className="h-6 w-6 rounded-full shadow-sm">
-                                  <Edit className="h-3 w-3" />
-                                </Button>
+                                <button type="button" className="kb-iconbtn kb-iconbtn-card" title="Ações do card">
+                                  <MoreHorizontal className="h-3.5 w-3.5" />
+                                </button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                                 <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setSelectedTask(task); setShowTaskDetail(true); }}>
@@ -2243,7 +2306,7 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                       );
                     })}
                     {colTasks.length === 0 && !(column as any).is_template_column && (
-                      <div className="text-center py-6 text-muted-foreground text-xs">Nenhuma tarefa</div>
+                      <div className="kb-empty">Solte um card aqui</div>
                     )}
                   {/* Template cards */}
                   {(() => {
@@ -2251,17 +2314,15 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                     if (colTemplates.length === 0) return null;
                     return (
                       <>
-                        <div className="px-2 pt-1">
-                          <div className="h-px bg-border my-1" />
-                          <p className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider mb-1">Templates</p>
-                        </div>
+                        <p className="kb-sep">Templates</p>
                         {colTemplates.map(template => (
                           <div
                             key={template.id}
                             draggable
                             onDragStart={(e) => handleDragStart(e, template)}
                             onDragEnd={handleDragEnd}
-                            className={cn("mx-2 mb-1.5 rounded-lg border border-dashed border-muted-foreground/30 cursor-pointer hover:shadow-md transition-all group/tpl relative bg-muted", draggedTask?.id === template.id && 'opacity-50 scale-95')}
+                            data-task-id={template.id}
+                            className="kb-tpl group/tpl"
                             onClick={() => { setSelectedTask(template); setShowTaskDetail(true); }}
                           >
                             <div className="px-2.5 py-2">
@@ -2311,44 +2372,22 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                     );
                   })()}
                   </div>
-                  {/* Footer controls: centered glass buttons with consistent vertical alignment */}
-                  <div className="mt-auto flex shrink-0 items-center justify-center border-t border-white/15 px-2.5 pb-3 pt-2.5">
-                    <div className="flex w-full items-center justify-center gap-2">
-                      {(column as any).is_template_column ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-10 flex-1 self-center rounded-xl border border-white/20 bg-white/[0.06] text-xs gap-1.5 text-foreground/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_14px_rgba(0,0,0,0.06)] backdrop-blur-2xl transition-all duration-200 hover:border-white/35 hover:bg-white/[0.14] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_6px_18px_rgba(0,0,0,0.1)] dark:bg-white/[0.04] dark:text-white/90 dark:hover:bg-white/[0.10]"
-                          onClick={() => openCreateTemplate(column.id)}
-                        >
-                          <Plus className="h-3.5 w-3.5" /> Adicionar template
-                        </Button>
-                      ) : (
-                        <>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-10 min-w-0 flex-1 self-center rounded-xl text-xs gap-1.5 task-column-glass-action"
-                            onClick={() => openCreateTask(column.id)}
-                          >
-                            <Plus className="h-3.5 w-3.5 shrink-0" /> Adicionar um cartão
-                          </Button>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-10 w-10 shrink-0 self-center rounded-xl task-column-glass-action"
-                                onClick={() => openCreateTemplate(column.id)}
-                              >
-                                <Copy className="h-4 w-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>Criar template</TooltipContent>
-                          </Tooltip>
-                        </>
-                      )}
-                    </div>
+                  {/* Footer: add card / template */}
+                  <div className="kb-colfoot">
+                    {(column as any).is_template_column ? (
+                      <button type="button" className="kb-addbtn" onClick={() => openCreateTemplate(column.id)}>
+                        <Plus className="h-3.5 w-3.5" /> Adicionar template
+                      </button>
+                    ) : (
+                      <>
+                        <button type="button" className="kb-addbtn" onClick={() => openCreateTask(column.id)}>
+                          <Plus className="h-3.5 w-3.5 shrink-0" /> Adicionar card
+                        </button>
+                        <button type="button" className="kb-addbtn kb-addbtn-ic" title="Criar template" onClick={() => openCreateTemplate(column.id)}>
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               );

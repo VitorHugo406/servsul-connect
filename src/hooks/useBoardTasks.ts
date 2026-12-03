@@ -262,21 +262,39 @@ export function useBoardTasks(boardId: string | null, restrictTaskId?: string | 
 
   const moveTask = async (taskId: string, newStatus: string, newPosition: number) => {
     const previous = allTasks;
-    markLocal(taskId, { status: newStatus, position: newPosition });
+    // Renumber the destination column with the card at the drop slot, so it lands exactly there.
+    const target = allTasks
+      .filter((t) => t.status === newStatus && t.id !== taskId && !t.is_template)
+      .sort((a, b) => a.position - b.position);
+    const at = Math.max(0, Math.min(newPosition, target.length));
+    const order = target.map((t) => t.id);
+    order.splice(at, 0, taskId);
+    const posOf = new Map(order.map((id, i) => [id, i]));
+    const shifted = target
+      .filter((t) => posOf.get(t.id) !== t.position)
+      .map((t) => ({ id: t.id, position: posOf.get(t.id) as number }));
+    markLocal(taskId, { status: newStatus, position: at });
+    shifted.forEach((u) => markLocal(u.id, { position: u.position }));
     // Optimistic move first: the card follows the drop instantly.
     setAllTasks((prev) => {
-      const next = prev.map((t) => (t.id === taskId ? { ...t, status: newStatus, position: newPosition } : t));
+      const next = prev.map((t) => (t.id === taskId
+        ? { ...t, status: newStatus, position: at }
+        : posOf.has(t.id) && t.status === newStatus ? { ...t, position: posOf.get(t.id) as number } : t));
       if (boardId) boardTaskCache.set(boardId, next);
       return next;
     });
     try {
       const { error } = await supabase
         .from('tasks')
-        .update({ status: newStatus, position: newPosition })
+        .update({ status: newStatus, position: at })
         .eq('id', taskId);
 
       if (error) throw error;
-      markLocal(taskId, { status: newStatus, position: newPosition });
+      markLocal(taskId, { status: newStatus, position: at });
+      if (shifted.length && boardId) {
+        void supabase.rpc('reorder_board_tasks_fast' as any, { _board_id: boardId, _updates: shifted })
+          .then(({ error: e }) => { if (e) console.warn('reorder after move', e); });
+      }
       if (boardId) triggerAutomations(boardId);
       return { error: null };
     } catch (error) {

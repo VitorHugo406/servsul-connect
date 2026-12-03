@@ -195,3 +195,18 @@ html.dark .bvx-danger { color: #f87171; }
 /* titles written beside narrow bars sit on a small solid chip, so a dependency line never runs through the text */
 .tl-out { background: hsl(var(--card)); padding: 1px 6px; border-radius: 6px; top: 2px; z-index: 3; box-shadow: 0 0 0 2px hsl(var(--card)); }
 .bvx-btn[aria-pressed="true"] { background: hsl(var(--primary)); border-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+
+/* Relatórios: smooth trend chart (criados × concluídos) */
+.in-tr { position: relative; height: 190px; margin: 6px 0 26px; }
+.in-tr svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.in-tr-grid { stroke: hsl(var(--border)); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 2 4; }
+.in-tr-done { fill: none; stroke: hsl(var(--primary)); stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.in-tr-made { fill: none; stroke: hsl(var(--muted-foreground) / .55); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-dasharray: 5 5; }
+.in-tr-cur { stroke: hsl(var(--foreground) / .25); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.in-tr-cols { position: absolute; inset: 0; }
+.in-tr-cols > div { position: absolute; top: 0; bottom: 0; transform: translateX(-50%); cursor: default; }
+.in-tr-cols .dot { position: absolute; left: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: hsl(var(--card)); border: 2px solid hsl(var(--primary)); opacity: 0; transition: opacity .12s ease, transform .12s ease; }
+.in-tr-cols > div.on .dot { opacity: 1; transform: scale(1.15); }
+.in-tr-cols .lb { position: absolute; left: 0; right: 0; bottom: -22px; text-align: center; font-size: 11px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.in-tr-cols .tip { position: absolute; left: 50%; transform: translate(-50%, calc(-100% - 12px)); padding: 5px 9px; border-radius: 8px; background: hsl(var(--foreground)); color: hsl(var(--background)); font-size: 11.5px; white-space: nowrap; pointer-events: none; z-index: 2; }
+.in-tr-cols .tip b { font-weight: 700; }

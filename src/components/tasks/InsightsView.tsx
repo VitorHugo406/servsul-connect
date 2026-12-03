@@ -113,7 +113,7 @@ export function InsightsView({ tasks, cols, person, done, late, boardName, Av }:
         </section>
         <div className="in-grid">
           <section className="in-card"><header><h3>Criados × concluídos</h3><span>Últimas 8 semanas</span></header>
-            <div className="in-wk">{s.weeks.map((w) => <div key={w.label} className="in-wc"><div className="in-wb"><i style={{ height: `${(w.created / maxW) * 100}%` }} title={`${w.created} criados`} /><i className="d" style={{ height: `${(w.done / maxW) * 100}%` }} title={`${w.done} concluídos`} /></div><span>{w.label}</span></div>)}</div>
+            <WeekTrend weeks={s.weeks} max={maxW} />
             <p className="in-leg"><i />Criados <i className="d" />Concluídos</p></section>
           <section className="in-card"><header><h3>Cards por coluna</h3><span>Situação atual</span></header>
             {s.byCol.map((x) => <div key={x.c.id} className="in-row"><span><i className="in-dot" style={{ background: x.c.color || '#8b93a7' }} />{x.c.title}</span><div className="in-bar"><i style={{ width: `${(x.n / maxC) * 100}%`, background: x.c.color || '#8b93a7' }} /></div><b>{x.n}</b></div>)}</section>
@@ -123,5 +123,54 @@ export function InsightsView({ tasks, cols, person, done, late, boardName, Av }:
             <tbody>{s.ppl.map(([id, r]) => <tr key={id}><td><div className="bvx-who">{id === '__none' ? <span className="bvx-av">?</span> : <Av p={person(id)} id={id} />}<span className="t">{nameOf(id)}</span></div></td><td>{r.open}</td><td className={r.late ? 'bvx-late' : ''}>{r.late}</td><td>{r.done30}</td><td>{fmtH(hours.get(id) || 0)}</td></tr>)}</tbody></table></section>
       </div>
     </>
+  );
+}
+
+/** Smooth line chart: concluídos as a filled area (company colour), criados as a dashed line. */
+function smoothPath(pts: [number, number][]) {
+  if (!pts.length) return '';
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C${c1x},${Math.max(0, Math.min(96, c1y))} ${c2x},${Math.max(0, Math.min(96, c2y))} ${p2[0]},${p2[1]}`;
+  }
+  return d;
+}
+function WeekTrend({ weeks, max }: { weeks: { label: string; created: number; done: number }[]; max: number }) {
+  const [hi, setHi] = useState<number | null>(null);
+  const n = weeks.length;
+  const x = (i: number) => (n <= 1 ? 50 : 4 + (i / (n - 1)) * 92);
+  const y = (v: number) => 96 - (v / max) * 84;
+  const done = weeks.map((w, i) => [x(i), y(w.done)] as [number, number]);
+  const made = weeks.map((w, i) => [x(i), y(w.created)] as [number, number]);
+  const line = smoothPath(done);
+  const area = line ? `${line} L${x(n - 1)},100 L${x(0)},100 Z` : '';
+  return (
+    <div className="in-tr" onMouseLeave={() => setHi(null)}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="in-tr-g" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="hsl(var(--primary))" stopOpacity=".28" />
+            <stop offset="1" stopColor="hsl(var(--primary))" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {[12, 40, 68, 96].map((g) => <line key={g} x1="0" x2="100" y1={g} y2={g} className="in-tr-grid" />)}
+        <path d={area} fill="url(#in-tr-g)" />
+        <path d={smoothPath(made)} className="in-tr-made" />
+        <path d={line} className="in-tr-done" />
+        {hi != null && <line x1={x(hi)} x2={x(hi)} y1="6" y2="100" className="in-tr-cur" />}
+      </svg>
+      <div className="in-tr-cols">
+        {weeks.map((w, i) => (
+          <div key={w.label} className={hi === i ? 'on' : ''} style={{ left: `${x(i)}%`, width: `${n > 1 ? 92 / (n - 1) : 92}%` }} onMouseEnter={() => setHi(i)} title={`Semana de ${w.label}: ${w.created} criados, ${w.done} concluídos`}>
+            <i className="dot" style={{ top: `${y(w.done)}%` }} />
+            {hi === i && <span className="tip" style={{ top: `${y(Math.max(w.done, w.created))}%` }}><b>{w.done}</b> concluídos · {w.created} criados</span>}
+            <span className="lb">{w.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
