@@ -358,10 +358,11 @@ body:has(.kbl-dlg) .ui-side-overlay { background: transparent !important; -webki
     transform: none;
     will-change: transform, opacity;
     contain: layout paint;
-    animation: tdx-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+    animation: tdx-in 0.5s cubic-bezier(0.32, 0.72, 0, 1) 40ms both !important;
+    backface-visibility: hidden;
     transition: width 0.46s cubic-bezier(0.32, 0.72, 0, 1);
   }
-  [data-ui="dialog"][data-side].tdx.tdx-sp[data-state="closed"] { animation: tdx-out 0.22s cubic-bezier(0.4, 0, 1, 1) both !important; }
+  [data-ui="dialog"][data-side].tdx.tdx-sp[data-state="closed"] { animation: tdx-out 0.28s cubic-bezier(0.4, 0, 1, 1) both !important; }
   /* the content column keeps the compact width, so expanding never reflows it: the panel grows to the left and the comments slide in */
   .tdx.tdx-sp .tdx-mcol { flex: 0 0 auto !important; width: calc(min(580px, 100vw - 24px) - 2px); }
   .tdx.tdx-sp .tdx-side { opacity: 0; transition: opacity 0.3s ease; }
@@ -385,8 +386,9 @@ body:has(.kbl-dlg) .ui-side-overlay { background: transparent !important; -webki
   .tdx-glass.tdx-sp:not(.tdx-wide) > button.absolute { top: 28px; right: 28px; color: #fff; opacity: 0.85; }
   .tdx-glass.tdx-sp > button.absolute { transition: top 0.46s cubic-bezier(0.32, 0.72, 0, 1), right 0.46s cubic-bezier(0.32, 0.72, 0, 1), color 0.3s ease; }
 }
-@keyframes tdx-in { from { transform: translate3d(56px, 0, 0); opacity: 0; } 40% { opacity: 1; } to { transform: translate3d(0, 0, 0); opacity: 1; } }
-@keyframes tdx-out { from { transform: translate3d(0, 0, 0); opacity: 1; } to { transform: translate3d(36px, 0, 0); opacity: 0; } }
+/* the whole panel travels in from beyond the right edge (owner: the short 56px fade looked like it just popped in) */
+@keyframes tdx-in { from { transform: translate3d(calc(100% + 24px), 0, 0); } to { transform: translate3d(0, 0, 0); } }
+@keyframes tdx-out { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(calc(100% + 24px), 0, 0); } }
 /* no blur behind the open card: the overlay blur repainted the whole board on every frame of the slide */
 @media (min-width: 768px) { html body:has(.tdx-sp) .ui-side-overlay.ui-side-overlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
 @media (prefers-reduced-motion: reduce) {
@@ -429,7 +431,11 @@ body:has(.kbl-dlg) .ui-side-overlay { background: transparent !important; -webki
 
 /* compact card panel: calm single column, smaller action chips */
 @media (min-width: 768px) {
-  .tdx.tdx-sp .tdx-top, .tdx.tdx-sp .tdx-top:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  /* Detalhes and Campos stay side by side in the compact panel too (owner) */
+  .tdx.tdx-sp .tdx-top { grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
+  .tdx.tdx-sp .tdx-top:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tdx.tdx-sp .tdx-top .tdx-fld-l { width: 92px !important; }
+  .tdx.tdx-sp .tdx-top .tdx-sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tdx.tdx-sp .tdx-main { padding: 6px 14px 0; }
   .tdx.tdx-sp .tdx-sec .flex-wrap { gap: 5px; }
   .tdx.tdx-sp .tdx-sec .flex-wrap > button, .tdx.tdx-sp .tdx-sec .flex-wrap > * > button { height: 30px !important; padding: 0 8px !important; font-size: 11.5px !important; gap: 4px !important; white-space: nowrap; }
@@ -462,3 +468,24 @@ body:has(.kbl-dlg) .ui-side-overlay { background: transparent !important; -webki
 .kb-tone-light.kb-alt .bvx-day.out { background: rgb(0 0 0 / 0.015); }
 .kb-alt .bvx-dow { background: transparent; }
 .kb-tone-dark.kb-alt .in-k b.g { color: #4ade80; } .kb-tone-dark.kb-alt .in-k b.r { color: #f87171; }
+
+/* Dependências as a collapsible box (like Detalhes/Campos): summary shows how many blockers are still pending */
+.tdx .tdx-dep-pend, .tdx .tdx-dep-ok { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; flex-shrink: 0; }
+.tdx .tdx-dep-pend { background: rgb(245 158 11 / .16); color: #b45309; }
+.tdx .tdx-dep-ok { background: rgb(16 185 129 / .14); color: #047857; }
+html.dark .tdx .tdx-dep-pend, .tdx.tdx-glass .tdx-dep-pend { color: #fbbf24; }
+html.dark .tdx .tdx-dep-ok, .tdx.tdx-glass .tdx-dep-ok { color: #34d399; }
+.tdx .tdx-dep-warn { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 8px; background: rgb(245 158 11 / .12); color: #b45309; font-weight: 500; }
+html.dark .tdx .tdx-dep-warn, .tdx.tdx-glass .tdx-dep-warn { color: #fbbf24; }
+.tdx .tdx-dep-h { margin-bottom: 4px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: hsl(var(--muted-foreground)); }
+.tdx .tdx-dep-list { display: flex; flex-direction: column; gap: 4px; }
+.tdx .tdx-dep-list li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid hsl(var(--border)); border-radius: 8px; }
+.tdx .tdx-dep-list li > i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: hsl(var(--muted-foreground)); }
+.tdx .tdx-dep-n { color: hsl(var(--muted-foreground)); flex-shrink: 0; }
+.tdx .tdx-dep-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.tdx .tdx-dep-list li > em { font-style: normal; font-size: 11px; flex-shrink: 0; padding: 1px 7px; border-radius: 6px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tdx .tdx-dep-list li.pend > em { background: rgb(245 158 11 / .14); color: #b45309; }
+html.dark .tdx .tdx-dep-list li.pend > em, .tdx.tdx-glass .tdx-dep-list li.pend > em { color: #fbbf24; }
+.tdx .tdx-dep-list li.done .tdx-dep-t { text-decoration: line-through; color: hsl(var(--muted-foreground)); font-weight: 400; }
+.tdx .tdx-dep-list li > button { flex-shrink: 0; opacity: .6; }
+.tdx .tdx-dep-list li > button:hover { opacity: 1; }

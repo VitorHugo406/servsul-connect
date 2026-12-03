@@ -62,8 +62,10 @@ function FieldInput({ f, value, onChange, disabled }: { f: CustomField; value: u
     </label>);
 }
 
-export function CardExtrasPanel({ task, boardId, readOnly, conclusionIds, showLinks, showDeps, only, fieldsOpen, onToggleFields }: { task: { id: string }; boardId: string; readOnly?: boolean; conclusionIds?: Set<string>; showLinks?: boolean; showDeps?: boolean; only?: 'fields' | 'rest'; fieldsOpen?: boolean; onToggleFields?: () => void }) {
+export function CardExtrasPanel({ task, boardId, readOnly, conclusionIds, showLinks, showDeps, only, fieldsOpen, onToggleFields, columns }: { task: { id: string }; boardId: string; readOnly?: boolean; conclusionIds?: Set<string>; showLinks?: boolean; showDeps?: boolean; only?: 'fields' | 'rest'; fieldsOpen?: boolean; onToggleFields?: () => void; columns?: { id: string; title: string; color?: string | null }[] }) {
   const x = useBoardExtras();
+  const [depOpen, setDepOpen] = useState(false);
+  useEffect(() => { setDepOpen(!!showDeps); }, [task.id, showDeps]);
   const [all, setAll] = useState<Mini[]>([]);
   const [q, setQ] = useState(''); const [pick, setPick] = useState(false);
   useEffect(() => { void (supabase as any).from('tasks').select('id,task_number,title,completed_at,status').eq('board_id', boardId).eq('is_archived', false).eq('is_template', false).order('task_number').limit(2000).then(({ data }: { data: Mini[] | null }) => setAll(data || [])); }, [boardId, pick]);
@@ -74,11 +76,6 @@ export function CardExtrasPanel({ task, boardId, readOnly, conclusionIds, showLi
   const isDone = (t: Mini) => !!t.completed_at || !!conclusionIds?.has(t.status);
   const openBlockers = blockers.filter((t) => !isDone(t));
   const cands = all.filter((t) => t.id !== task.id && !blockers.some((b) => b.id === t.id) && (!q.trim() || `#${t.task_number} ${t.title}`.toLowerCase().includes(q.trim().toLowerCase()))).slice(0, 30);
-  const Chip = ({ t, onRemove }: { t: Mini; onRemove?: () => void }) => (
-    <span className={`tdx-dep inline-flex max-w-full items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-xs ${isDone(t) ? 'border-emerald-300 text-muted-foreground line-through' : 'border-border'}`}>
-      <span className="text-muted-foreground">#{t.task_number}</span><span className="truncate">{t.title}</span>
-      {onRemove && !readOnly ? <button type="button" onClick={onRemove} aria-label="Remover dependência"><X className="h-3 w-3" /></button> : null}
-    </span>);
   const H = ({ children }: { children: React.ReactNode }) => <h4 className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{children}</h4>;
   const depsVisible = showDeps || blockers.length > 0 || blocking.length > 0;
   return (
@@ -93,29 +90,50 @@ export function CardExtrasPanel({ task, boardId, readOnly, conclusionIds, showLi
           {onToggleFields && !fieldsOpen ? null : <div className="-mx-2 max-w-[520px]">
             {x.fields.map((f) => (
               <div key={f.id} className="flex items-center gap-2">
-                <span className="w-[130px] shrink-0 truncate px-2 text-[13px] text-muted-foreground" title={f.name}>{f.name}</span>
+                <span className="tdx-fld-l w-[130px] shrink-0 truncate px-2 text-[13px] text-muted-foreground" title={f.name}>{f.name}</span>
                 <div className="min-w-0 flex-1"><FieldInput f={f} value={x.valueOf(task.id, f.id)} disabled={readOnly} onChange={(v) => void x.setValue(task.id, f.id, v)} /></div>
               </div>))}
           </div>}
         </div>) : null}
       {only !== 'fields' && depsVisible ? (
-        <div className="px-4 py-2">
-          <H>Dependências {openBlockers.length ? <span className="inline-flex items-center gap-1 rounded-[6px] bg-amber-100 px-2 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"><Lock className="h-3 w-3" />Bloqueado</span> : null}</H>
-          <div className="space-y-1.5 text-xs">
-            <div className="flex flex-wrap items-center gap-1.5"><span className="w-24 text-muted-foreground">Espera por</span>
-              {blockers.map((t) => <Chip key={t.id} t={t} onRemove={() => void x.removeDep(task.id, t.id)} />)}
-              {!readOnly ? (
-                <Popover open={pick} onOpenChange={setPick}>
-                  <PopoverTrigger asChild><button type="button" className="tdx-dep inline-flex h-7 items-center gap-1 rounded-[8px] border border-dashed border-border px-2.5 hover:bg-muted"><Plus className="h-3 w-3" />Adicionar</button></PopoverTrigger>
-                  <PopoverContent align="start" className="w-80 p-2">
-                    <div className="relative mb-2"><Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar card deste mural" className="h-8 pl-7 text-sm" autoFocus /></div>
-                    <div className="max-h-64 space-y-0.5 overflow-auto">{cands.length ? cands.map((t) => <button key={t.id} type="button" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted" onClick={() => { void x.addDep(task.id, t.id); setPick(false); setQ(''); }}><span className="text-xs text-muted-foreground">#{t.task_number}</span><span className="truncate">{t.title}</span></button>) : <p className="p-2 text-xs text-muted-foreground">Nenhum card encontrado.</p>}</div>
-                  </PopoverContent>
-                </Popover>) : null}
-            </div>
-            {blocking.length ? <div className="flex flex-wrap items-center gap-1.5"><span className="w-24 text-muted-foreground">Segura</span>{blocking.map((t) => <Chip key={t.id} t={t} />)}</div> : null}
-            {openBlockers.length ? <p className="text-amber-700 dark:text-amber-300">Só pode ser concluído depois dos cards acima.</p> : null}
-          </div>
+        <div className={`tdx-deps tdx-props ${depOpen ? 'open' : ''}`}>
+          <button type="button" className="tdx-tog" onClick={() => setDepOpen((v) => !v)} aria-expanded={depOpen}>
+            <ChevronRight className="tdx-chev h-4 w-4" /><span className="tdx-h">Dependências</span>
+            <span className="tdx-sum">
+              {openBlockers.length ? <em className="tdx-dep-pend"><Lock className="h-3 w-3" />{openBlockers.length} pendente{openBlockers.length > 1 ? 's' : ''}</em>
+                : blockers.length ? <em className="tdx-dep-ok">Liberado</em> : null}
+              <span className="tdx-sum-t">{blockers.length ? `espera por ${blockers.length}` : ''}{blockers.length && blocking.length ? ' · ' : ''}{blocking.length ? `segura ${blocking.length}` : ''}{!blockers.length && !blocking.length ? 'nenhuma' : ''}</span>
+            </span>
+          </button>
+          {depOpen ? (
+            <div className="tdx-dep-body space-y-2.5 px-2 pb-1 pt-1 text-xs">
+              {openBlockers.length ? <p className="tdx-dep-warn"><Lock className="h-3.5 w-3.5 shrink-0" />Só pode ser concluído depois que {openBlockers.length > 1 ? `estes ${openBlockers.length} cards forem concluídos` : 'este card for concluído'}.</p> : null}
+              <div>
+                <div className="tdx-dep-h">Espera por</div>
+                {blockers.length ? <ul className="tdx-dep-list">
+                  {[...openBlockers, ...blockers.filter(isDone)].map((t) => { const col = columns?.find((c) => c.id === t.status); const done = isDone(t); return (
+                    <li key={t.id} className={done ? 'done' : 'pend'}>
+                      <i style={{ background: col?.color || undefined }} />
+                      <span className="tdx-dep-n">#{t.task_number}</span><span className="tdx-dep-t" title={t.title}>{t.title}</span>
+                      <em>{done ? 'Concluído' : (col?.title || 'Pendente')}</em>
+                      {!readOnly ? <button type="button" onClick={() => void x.removeDep(task.id, t.id)} aria-label="Remover dependência"><X className="h-3 w-3" /></button> : null}
+                    </li>); })}
+                </ul> : <p className="text-muted-foreground">Nenhuma tarefa precisa terminar antes desta.</p>}
+                {!readOnly ? (
+                  <Popover open={pick} onOpenChange={setPick}>
+                    <PopoverTrigger asChild><button type="button" className="tdx-dep mt-1.5 inline-flex h-7 items-center gap-1 rounded-[8px] border border-dashed border-border px-2.5 hover:bg-muted"><Plus className="h-3 w-3" />Adicionar</button></PopoverTrigger>
+                    <PopoverContent align="start" className="w-80 p-2">
+                      <div className="relative mb-2"><Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar card deste mural" className="h-8 pl-7 text-sm" autoFocus /></div>
+                      <div className="max-h-64 space-y-0.5 overflow-auto">{cands.length ? cands.map((t) => <button key={t.id} type="button" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted" onClick={() => { void x.addDep(task.id, t.id); setPick(false); setQ(''); }}><span className="text-xs text-muted-foreground">#{t.task_number}</span><span className="truncate">{t.title}</span></button>) : <p className="p-2 text-xs text-muted-foreground">Nenhum card encontrado.</p>}</div>
+                    </PopoverContent>
+                  </Popover>) : null}
+              </div>
+              {blocking.length ? <div>
+                <div className="tdx-dep-h">Segura estes cards</div>
+                <ul className="tdx-dep-list">{blocking.map((t) => { const col = columns?.find((c) => c.id === t.status); return (
+                  <li key={t.id} className={isDone(t) ? 'done' : 'pend'}><i style={{ background: col?.color || undefined }} /><span className="tdx-dep-n">#{t.task_number}</span><span className="tdx-dep-t" title={t.title}>{t.title}</span><em>{isDone(t) ? 'Concluído' : (col?.title || 'Aguardando')}</em></li>); })}</ul>
+              </div> : null}
+            </div>) : null}
         </div>) : null}
       {only !== 'fields' ? <CardLinks taskId={task.id} readOnly={readOnly} forceOpen={showLinks} /> : null}
     </>

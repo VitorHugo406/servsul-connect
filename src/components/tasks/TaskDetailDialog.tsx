@@ -288,7 +288,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
   const [heavy, setHeavy] = useState(false);
   useEffect(() => {
     if (!open) { setHeavy(false); return; }
-    let t = 0; const r = requestAnimationFrame(() => { t = window.setTimeout(() => setHeavy(true), 300); });
+    let t = 0; const r = requestAnimationFrame(() => { t = window.setTimeout(() => setHeavy(true), 560); });
     return () => { cancelAnimationFrame(r); window.clearTimeout(t); };
   }, [open, task?.id]);
   const { subtasks, addSubtask, toggleSubtask, deleteSubtask, updateSubtask, reorderSubtasks, completed, total, loading: subtasksLoading } = useSubtasks(task?.id || null, boardId);
@@ -1366,7 +1366,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
             {L(renderDecisions())}
             {!task.is_template ? <TaskTimeTracker taskId={task.id} forceOpen={extraOpen.has('time')} /> : null}
             {!task.is_template && boardId && hasApprovals ? <CardApproval taskId={task.id} columns={(columns || []) as never} users={(allUsers || []) as never} readOnly={warLocked} forceOpen={extraOpen.has('approval')} onClose={() => setExtraOpen((x) => { const n = new Set(x); n.delete('approval'); return n; })} /> : null}
-            {!task.is_template && boardId ? <CardExtrasPanel task={task as never} boardId={boardId} readOnly={warLocked} showLinks={extraOpen.has('links')} showDeps={extraOpen.has('deps')} conclusionIds={new Set((columns || []).filter((c) => (c as { is_conclusion?: boolean }).is_conclusion).map((c) => c.id))} /> : null}
+            {!task.is_template && boardId ? <CardExtrasPanel task={task as never} boardId={boardId} readOnly={warLocked} showLinks={extraOpen.has('links')} showDeps={extraOpen.has('deps')} columns={(columns || []) as never} conclusionIds={new Set((columns || []).filter((c) => (c as { is_conclusion?: boolean }).is_conclusion).map((c) => c.id))} /> : null}
             <div className="h-px bg-border mx-4" />
             {renderProgress()}
             {renderSubtasks()}
@@ -1412,7 +1412,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
                 {groups.length || subtasks.length ? <div className="tdx-box">{renderProgress()}{renderSubtasks()}</div> : <div className="tdx-hide">{renderSubtasks()}</div>}
               </div>
               {heavy ? <div className="tdx-col tdx-aside tdx-more">
-                {!task.is_template && boardId ? <CardExtrasPanel only="rest" task={task as never} boardId={boardId} readOnly={warLocked} showLinks={extraOpen.has('links')} showDeps={extraOpen.has('deps')} conclusionIds={new Set((columns || []).filter((c) => (c as { is_conclusion?: boolean }).is_conclusion).map((c) => c.id))} /> : null}
+                {!task.is_template && boardId ? <CardExtrasPanel only="rest" task={task as never} boardId={boardId} readOnly={warLocked} showLinks={extraOpen.has('links')} showDeps={extraOpen.has('deps')} columns={(columns || []) as never} conclusionIds={new Set((columns || []).filter((c) => (c as { is_conclusion?: boolean }).is_conclusion).map((c) => c.id))} /> : null}
                 {!task.is_template ? <TaskTimeTracker taskId={task.id} forceOpen={extraOpen.has('time')} /> : null}
                 {!task.is_template && boardId && hasApprovals ? <CardApproval taskId={task.id} columns={(columns || []) as never} users={(allUsers || []) as never} readOnly={warLocked} forceOpen={extraOpen.has('approval')} onClose={() => setExtraOpen((x) => { const n = new Set(x); n.delete('approval'); return n; })} /> : null}
               </div> : null}
