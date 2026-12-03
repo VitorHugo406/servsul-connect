@@ -35,8 +35,11 @@ html .ewvon-main:not(.ew *) {
   --card: var(--card-solid) / .5;
   --background: var(--bg-solid) / .3;
   background: hsl(var(--card-solid) / .5) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  backdrop-filter: blur(22px) saturate(150%);
+  /* NO live backdrop blur here (perf audit 03/12/2026): this panel covers ~the whole screen and the background behind it
+     animates (snow, lights, decorations), so a blur re-ran over ~1.1 MP on every frame — 12 fps on modest PCs.
+     A translucent veil over the soft background reads the same. Small nav pills and side panels keep their blur. */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   box-shadow: inset 0 0 0 1px hsl(0 0% 100% / .6), 0 18px 50px -30px rgba(15, 23, 42, .35) !important;
 }
 html.dark .ewvon-main:not(.ew *) {
@@ -312,4 +315,12 @@ html:not(.dark) .sb-mesh {
 .sb.sb-prev .sbd-lights svg, .sb.sb-prev .sbl { height: 24px; }
 
 /* light themes: the main glass lets more of the background through */
-html:not(.dark) .ewvon-main:not(.ew *) { background: hsl(var(--card-solid) / .4) !important; }
+html:not(.dark) .ewvon-main:not(.ew *) { background: hsl(var(--card-solid) / .5) !important; }
+
+/* Performance (03/12/2026): a big blurred side panel over an animated background re-blurs every frame, so the
+   background effects pause while a side dialog/sheet is open; on modest machines (`html[data-fx-lite]`, set by
+   ShellBackdrop from CPU cores / memory) and when the tab is hidden they never run. */
+html:has([data-ui="dialog"][data-side], [data-ui="sheet"][data-panel]) :is(.sb, .sb *, .snw-field, .ewvon-topbar)::after,
+html:has([data-ui="dialog"][data-side], [data-ui="sheet"][data-panel]) :is(.sb, .sb *, .snw-field, .snw-field *) { animation-play-state: paused !important; }
+html[data-fx-lite] :is(.sb, .sb *, .snw-field, .snw-field *, .ewvon-topbar::after) { animation: none !important; }
+html[data-fx-lite] .ewvon-topbar::after { animation: none !important; }

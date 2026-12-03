@@ -13,6 +13,27 @@ export function ShellBackdrop() {
   const { effective, season, seasonNav, photo, deco, intensity, image } = look;
   const th = season ? SEASONS[season] : null;
 
+  // performance guard: modest machines (few cores / little memory) or a slow first measurement (median frame > 28 ms
+  // over ~2 s with the effects running) switch the animated background off (`html[data-fx-lite]`, static picture stays)
+  useEffect(() => {
+    const h = document.documentElement;
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    if ((nav.hardwareConcurrency && nav.hardwareConcurrency <= 4) || (nav.deviceMemory && nav.deviceMemory <= 4)) { h.dataset.fxLite = '1'; return; }
+    let raf = 0; let stop = false; const fr: number[] = [];
+    const start = window.setTimeout(() => {
+      let last = performance.now();
+      const tick = (t: number) => {
+        if (stop) return;
+        if (!document.hidden) fr.push(t - last);
+        last = t;
+        if (fr.length < 120) { raf = requestAnimationFrame(tick); return; }
+        const sorted = fr.slice().sort((a, b) => a - b);
+        if (sorted[sorted.length >> 1] > 28) h.dataset.fxLite = '1';
+      };
+      raf = requestAnimationFrame(tick);
+    }, 4000);
+    return () => { stop = true; window.clearTimeout(start); cancelAnimationFrame(raf); };
+  }, []);
   useEffect(() => {
     const h = document.documentElement;
     h.dataset.shellBg = effective;
