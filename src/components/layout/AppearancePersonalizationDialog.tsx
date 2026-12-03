@@ -135,6 +135,18 @@ export function AppearancePersonalizationDialog({ open, onOpenChange }: { open: 
     if (open) setSelected(getInitialThemeId());
   }, [open]);
 
+  // another user signed in on this browser (userPrefs swapped the stored values): apply that person's own theme
+  useEffect(() => {
+    const re = () => {
+      const id = getInitialThemeId();
+      setSelected(id);
+      if (localStorage.getItem(KEY)) applyPresetToDocument(ALL_PRESETS.find(p => p.id === id) || LIGHT_PRESETS[0]);
+      else clearPresetFromDocument();
+    };
+    window.addEventListener('nuvexa:ui-personalization-changed', re);
+    return () => window.removeEventListener('nuvexa:ui-personalization-changed', re);
+  }, []);
+
   const applyPreset = (preset: ThemePreset) => {
     applyPresetToDocument(preset);
     localStorage.setItem(KEY, preset.id);

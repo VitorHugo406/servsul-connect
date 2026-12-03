@@ -26,7 +26,9 @@ import "./focus-mode.css";
 import "./styles/buttons.css";
 import "./styles/shell-look.css";
 import "./styles/dark-repair.css";
+import { bootPrefsOwner } from './lib/userPrefs';
 
+bootPrefsOwner();
 if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark');
 const registerServiceWorker = async () => {
   if (!('serviceWorker' in navigator)) return;

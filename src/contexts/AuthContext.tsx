@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { ensureNativeDevice, clearNativeDevice, syncNativeBirthday } from '@/lib/nativeBridge';
 import { setActiveCompanyId } from '@/lib/companyScope';
 import { applyBrand } from '@/lib/branding';
+import { switchPrefsOwner } from '@/lib/userPrefs';
 
 const GERAL_SECTOR_ID='00000000-0000-0000-0000-000000000001';
 const PROFILE_CACHE_PREFIX='nuvexa:profile:';
@@ -43,7 +44,7 @@ export function AuthProvider({children}:{children:ReactNode}){
  const fetchProfileSafe=async(userId:string,attempt=0):Promise<void>=>{window.clearTimeout(retryTimer.current);await fetchProfile(userId);if(failRef.current&&attempt<5){retryTimer.current=window.setTimeout(()=>void fetchProfileSafe(userId,attempt+1),[1500,4000,10000,25000,60000][attempt]);}};
  const hydrateCachedProfile=async(userId:string)=>{const cached=readCachedProfile(userId);if(!cached)return false;setProfile(cached);setActiveCompanyId(cached.company_id);const company=readCachedCompany(cached.company_id);if(company)applyBrand(company);else await hydrateCompanyBrand(cached.company_id);return true;};
  const refreshProfile=async()=>{if(user)await fetchProfile(user.id)};const refreshPermissions=async()=>{if(user)await fetchPermissions(user.id)};const canAccess=(permission:keyof UserPermissions)=>isAdmin||Boolean(permissions?.[permission]);const hasSectorAccess=(sectorId:string)=>isAdmin||allAccessibleSectorIds.includes(sectorId);
- useEffect(()=>{const{data:{subscription}}=supabase.auth.onAuthStateChange((event,session0)=>{const apply=(session:Session|null)=>{setSession(session);setUser(session?.user??null);if(session?.user){void hydrateCachedProfile(session.user.id);setTimeout(()=>void fetchProfileSafe(session.user.id),0);}else{setProfile(null);setActiveCompanyId(null);setSector(null);setAdditionalSectors([]);setRoles([]);setPermissions(null);}};
+ useEffect(()=>{const{data:{subscription}}=supabase.auth.onAuthStateChange((event,session0)=>{const apply=(session:Session|null)=>{if(session?.user)switchPrefsOwner(session.user.id);setSession(session);setUser(session?.user??null);if(session?.user){void hydrateCachedProfile(session.user.id);setTimeout(()=>void fetchProfileSafe(session.user.id),0);}else{setProfile(null);setActiveCompanyId(null);setSector(null);setAdditionalSectors([]);setRoles([]);setPermissions(null);}};
   /* Another tab of this same browser may be renewing the shared login right now: before treating a sign-out we did not ask for as real, look at the stored session again. */
   if(session0?.refresh_token){try{localStorage.setItem(RT_KEY,session0.refresh_token);}catch{}}
   if(event==='SIGNED_OUT'&&!manualOut.current){window.setTimeout(async()=>{const{data:{session:s2}}=await supabase.auth.getSession();if(s2){apply(s2);return;}
