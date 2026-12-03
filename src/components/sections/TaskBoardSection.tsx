@@ -1744,7 +1744,7 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
         )}
         </AnimatePresence>
         {showBoard && !isMobile && boardView !== 'board' ? (
-          <div className="bvx-full relative z-[1] flex-1 overflow-hidden"><BoardAltView mode={boardView} boardName={board.name} tasks={filteredTasks as never} columns={columns as never} dark={isDarkBg} labelsOf={getTaskLabels as never}
+          <div className={cn('bvx-full relative z-[1] flex-1 overflow-hidden', lp.className.replace('kb-board', 'kb-alt'))} style={lp.style}><BoardAltView mode={boardView} boardName={board.name} tasks={filteredTasks as never} columns={columns as never} dark={isDarkBg} labelsOf={getTaskLabels as never}
             locked={warLocks}
             onDeleteMany={async (ids) => {
               if (!(await appConfirm({ title: `Excluir ${ids.length} card(s)?`, message: hasTrash ? 'Eles vão para a Lixeira do mural (em Arquivados) e podem ser restaurados por 30 dias.' : 'Esta ação não pode ser desfeita.', confirmText: 'Excluir', danger: true }))) return false;
@@ -2116,17 +2116,17 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                           onClick={() => { setSelectedTask(task); setShowTaskDetail(true); }}
                           className={cn(
                             'kb-card group/card',
-                            cover.type !== 'none' && 'kb-has-strip',
+                            cover.type !== 'none' && 'kb-has-cover',
                             isTaskCompleted && 'kb-done',
                             task.is_emergency && 'emergency-card'
                           )}
                         >
-                          {/* Cover = separate strip on the side (colour or image), above the card */}
-                          {cover.type === 'color' && <span aria-hidden className={cn('kb-strip', cover.value)} />}
+                          {/* Cover on top of the card (Trello style): colour band or image */}
+                          {cover.type === 'color' && <div aria-hidden className={cn('kb-cover-c', cover.value)} />}
                           {cover.type === 'image' && (
-                            <span aria-hidden className="kb-strip kb-strip-img">
+                            <div aria-hidden className="kb-cover-i">
                               <SignedStorageImage url={cover.value} alt="" className="w-full h-full object-cover" />
-                            </span>
+                            </div>
                           )}
 
                           <div className="kb-body">

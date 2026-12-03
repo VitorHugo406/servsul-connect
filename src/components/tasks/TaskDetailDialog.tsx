@@ -10,6 +10,7 @@ import {
   Eye, EyeOff, Image, Loader2, MessageSquare, Palette, Plus, Tag, Trash2, Users, X, Zap, Bell, Move, Copy, Layout,
   Bold, Italic, Strikethrough, List, Type, Minus, Search, Upload, Siren, Signal, MoreHorizontal, Timer, Link as LinkIcon2, Link2, BadgeCheck
 } from 'lucide-react';
+import { PanelRightOpen, PanelRightClose } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -266,6 +267,9 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
   // extras (tempo, links, dependências) stay hidden until they have content or the person opens them in "Mais"
   const [extraOpen, setExtraOpen] = useState<Set<string>>(new Set());
   const [moreOpen, setMoreOpen] = useState(false);
+  // desktop: the card opens as a compact side panel; comments/activity appear only when expanded (remembered)
+  const [wide, setWide] = useState(() => { try { return localStorage.getItem('ewvon:card-wide') === '1'; } catch { return false; } });
+  const toggleWide = () => setWide((w) => { const n = !w; try { localStorage.setItem('ewvon:card-wide', n ? '1' : '0'); } catch { /* storage blocked */ } return n; });
   const hasApprovals = useDbFeature('task_approvals');
   const extraTask = task?.id;
   const [extraFor, setExtraFor] = useState<string | undefined>(extraTask);
@@ -452,8 +456,9 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
       ))}
     </div>
   ) : null;
-  const renderHeader = () => (
-    <div className="tdx-head px-4 pt-3 pb-2" style={{ ['--colc' as string]: curCol?.color || 'hsl(var(--primary))' }}>
+  const renderHeader = (imgBg = false) => (
+    <div className={cn('tdx-head px-4 pt-3 pb-2', imgBg && cover.type === 'image' && 'tdx-head-img')} style={{ ['--colc' as string]: curCol?.color || 'hsl(var(--primary))' }}>
+      {imgBg && cover.type === 'image' ? <div className="tdx-hbg" aria-hidden><SignedStorageImage url={cover.value} alt="" className="w-full h-full object-cover" /></div> : null}
       {renderStages()}
       <div className="flex items-center gap-2 flex-wrap mb-2">
         <Badge variant="outline" className="tlbl">#{task.task_number}</Badge>
@@ -1253,7 +1258,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
   );
 
   const renderFooter = () => (
-    <DialogFooter className="border-t border-border p-4 gap-2 flex-wrap">
+    <DialogFooter className="tdx-foot border-t border-border p-4 gap-2 flex-wrap">
       {/* PDF Report - always available */}
       <TaskCompletionReport
         task={task}
@@ -1314,7 +1319,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
         </Popover>
       )}
       <div className="flex-1" />
-      <Button variant="outline" className="rounded-md" onClick={() => onOpenChange(false)}>Fechar</Button>
+      <Button variant="outline" className="tdx-close rounded-md" onClick={() => onOpenChange(false)}>Fechar</Button>
     </DialogFooter>
   );
 
@@ -1324,6 +1329,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
         <MessageSquare className="h-4 w-4" />
         <h4 className="font-semibold text-sm">Comentários e atividade</h4>
       </div>
+      {!isMobile ? <button type="button" className="tdx-xin" onClick={toggleWide} title="Ocultar comentários" aria-label="Ocultar comentários"><PanelRightClose className="h-4 w-4" /></button> : null}
       <Button
         variant="ghost"
         size="sm"
@@ -1372,14 +1378,19 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
   // ===== DESKTOP LAYOUT =====
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn('ui-center tdx w-[min(1200px,94vw)] max-w-none h-[88vh] max-h-[88vh] overflow-hidden flex flex-col p-0 gap-0', glass && 'tdx-glass')}>
+      <DialogContent className={cn('tdx tdx-sp max-w-none overflow-hidden flex flex-col p-0 gap-0', wide && 'tdx-wide', glass && 'tdx-glass')}>
+        <button type="button" className="tdx-xbtn" onClick={toggleWide} title={wide ? 'Ocultar comentários' : 'Mostrar comentários e atividade'} aria-pressed={wide}>
+          {wide ? <PanelRightClose className="h-4 w-4" /> : <PanelRightOpen className="h-4 w-4" />}
+          <span className="sr-only">{wide ? 'Recolher' : 'Comentários'}</span>
+          {!wide && comments.length > 0 ? <b>{comments.length}</b> : null}
+        </button>
         {/* Two columns: title + content on the left; comments/activity take the whole height on the right */}
-        {renderCover()}
+        {cover.type === 'image' ? null : renderCover()}
         {renderTemplateBanner()}
         {renderWarBanner()}
         <div className="flex flex-1 min-h-0">
           <div className="flex flex-col flex-1 min-w-0 min-h-0">
-          {L(renderHeader())}
+          {L(renderHeader(true))}
           <ScrollArea className="tdx-canvas flex-1 min-w-0 border-t border-border">
             <div className="tdx-main pb-8" style={{ ['--colc' as string]: curCol?.color || 'hsl(var(--primary))' }}>
               <div className="tdx-sec">{L(renderActionButtons())}</div>
@@ -1403,13 +1414,13 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
           </ScrollArea>
           </div>
 
-          <aside className="tdx-side w-[380px] flex-shrink-0 flex flex-col min-h-0 border-l border-border">
+          {wide ? <aside className="tdx-side w-[380px] flex-shrink-0 flex flex-col min-h-0 border-l border-border">
             {commentsHeader}
             <ScrollArea className="flex-1">
               {renderTimeline()}
             </ScrollArea>
             {renderCommentInput()}
-          </aside>
+          </aside> : null}
         </div>
 
         {L(renderFooter())}

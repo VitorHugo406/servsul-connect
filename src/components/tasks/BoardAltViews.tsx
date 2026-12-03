@@ -163,6 +163,8 @@ function CalView({ tasks, col, person, onOpen, done, late, isLocked, onUpdate }:
   const [drag, setDrag] = useState<T | null>(null); const [over, setOver] = useState<string | null>(null);
   const [m, setM] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [openDay, setOpenDay] = useState<string | null>(null);
+  const peekT = useRef<number | undefined>(undefined);
+  const [peek, setPeek] = useState<string | null>(null);   // hover preview of a day (cards + responsáveis)
   const byDay = useMemo(() => { const map = new Map<string, T[]>(); for (const t of tasks) if (t.due_date) { const k = dkey(new Date(t.due_date)); map.set(k, [...(map.get(k) || []), t]); } return map; }, [tasks]);
   const noDue = tasks.filter((t) => !t.due_date).length;
   const first = new Date(m); const off = (first.getDay() + 6) % 7;   // weeks start on Monday
@@ -170,8 +172,8 @@ function CalView({ tasks, col, person, onOpen, done, late, isLocked, onUpdate }:
   const weeks = Math.ceil((off + new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate()) / 7);
   const days = Array.from({ length: weeks * 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
   const today = dkey(new Date());
-  const Ev = ({ t }: { t: T }) => { const c = col.get(t.status); const s = pill(late(t) ? '#e5484d' : c?.color); return (
-    <button type="button" className={`bvx-ev ${done(t) ? 'done' : ''}`} style={s} onClick={() => onOpen(t)} title={`${t.title} · ${c?.title || ''}${onUpdate && !isLocked(t) ? ' · arraste para mudar o prazo' : ''}`}
+  const Ev = ({ t }: { t: T }) => { const c = col.get(t.status); const s = { background: late(t) && !done(t) ? '#e5484d' : (c?.color || '#64748b') }; return (
+    <button type="button" className={`bvx-ev bvx-ev-s ${done(t) ? 'done' : ''}`} style={s} onClick={() => onOpen(t)} title={`${t.title} · ${c?.title || ''}${onUpdate && !isLocked(t) ? ' · arraste para mudar o prazo' : ''}`}
       draggable={!!onUpdate && !isLocked(t)} onDragStart={(e) => { setDrag(t); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', t.id); }} onDragEnd={() => { setDrag(null); setOver(null); }}><Av p={person(t.assigned_to)} id={t.assigned_to} /><span className="t">{t.title}</span></button>); };
   return (
     <>
@@ -185,16 +187,35 @@ function CalView({ tasks, col, person, onOpen, done, late, isLocked, onUpdate }:
       </div>
       <div className="bvx-cal" style={{ gridTemplateRows: `auto repeat(${weeks}, minmax(118px, 1fr))` }}>
         {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => <div key={d} className="bvx-dow">{d}</div>)}
-        {days.map((d) => {
+        {days.map((d, di) => {
           const k = dkey(d); const list = byDay.get(k) || []; const out = d.getMonth() !== m.getMonth(); const we = d.getDay() === 0 || d.getDay() === 6;
           const shown = list.length > 3 ? list.slice(0, 2) : list;
+          const who = [...new Set(list.map((t) => t.assigned_to || '').filter(Boolean))];
           return (
-            <div key={k} className={`bvx-day ${out ? 'out' : we ? 'we' : ''} ${k === today ? 'today' : ''} ${over === k ? 'drop' : ''}`}
+            <div key={k} className={`bvx-day ${out ? 'out' : we ? 'we' : ''} ${k === today ? 'today' : ''} ${over === k ? 'drop' : ''} ${list.length ? 'has' : ''}`}
+              onMouseEnter={() => { if (!list.length || drag) return; window.clearTimeout(peekT.current); peekT.current = window.setTimeout(() => setPeek(k), 380); }}
+              onMouseLeave={() => { window.clearTimeout(peekT.current); setPeek((p) => (p === k ? null : p)); }}
               onDragOver={(e) => { if (!drag) return; e.preventDefault(); if (over !== k) setOver(k); }} onDragLeave={() => setOver((o) => (o === k ? null : o))}
               onDrop={(e) => { e.preventDefault(); const t = drag; setDrag(null); setOver(null); if (!t || dkey(new Date(t.due_date || 0)) === k) return; void onUpdate?.(t, { due_date: withDay(t.due_date, d.getFullYear(), d.getMonth(), d.getDate()) }); }}>
-              <span className="bvx-dnum">{d.getDate()}</span>
+              <div className="bvx-dtop"><span className="bvx-dnum">{d.getDate()}</span>{list.length ? <span className="bvx-dcount">{list.length} {list.length === 1 ? 'card' : 'cards'}</span> : null}</div>
               {shown.map((t) => <Ev key={t.id} t={t} />)}
               {list.length > 3 ? <button type="button" className="bvx-more" onClick={() => setOpenDay(k)}>+{list.length - 2} mais</button> : null}
+              {who.length ? (
+                <div className="bvx-stack" aria-label={`${who.length} responsável(is)`}>
+                  {who.slice(0, 4).map((id) => <Av key={id} p={person(id)} id={id} />)}
+                  {who.length > 4 ? <span className="bvx-stack-n">+{who.length - 4}</span> : null}
+                </div>) : null}
+              {peek === k && openDay !== k ? (
+                <div className={`bvx-peek ${di >= (weeks - 2) * 7 ? 'up' : ''} ${di % 7 >= 5 ? 'left' : ''}`} role="tooltip">
+                  <div className="bvx-peek-h"><b>{d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</b><span>{list.length} {list.length === 1 ? 'card' : 'cards'} · {list.filter(done).length} concluído(s)</span></div>
+                  {list.slice(0, 6).map((t) => { const c = col.get(t.status); const p = person(t.assigned_to); return (
+                    <button key={t.id} type="button" className="bvx-peek-r" onClick={() => onOpen(t)}>
+                      <i style={{ background: late(t) && !done(t) ? '#e5484d' : (c?.color || '#64748b') }} />
+                      <span className="t">{t.title}</span>
+                      {p ? <Av p={p} id={t.assigned_to} /> : <span className="bvx-mut">—</span>}
+                    </button>); })}
+                  {list.length > 6 ? <button type="button" className="bvx-more" onClick={() => setOpenDay(k)}>Ver todos os {list.length}</button> : null}
+                </div>) : null}
               {openDay === k ? (
                 <div className="bvx-pop">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}><b style={{ fontSize: 12.5 }}>{d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })} · {list.length} cards</b><button type="button" className="bvx-btn bvx-ibtn" style={{ height: 24, width: 24 }} onClick={() => setOpenDay(null)} aria-label="Fechar">✕</button></div>

@@ -115,19 +115,12 @@
 .kb-card.kb-ins-before { box-shadow: 0 -6px 0 -3px hsl(var(--primary)); }
 .kb-card.kb-ins-after { box-shadow: 0 6px 0 -3px hsl(var(--primary)); }
 
-/* Cover = a separate strip laid over the card's left side (cover colour or cover image) */
-.kb-strip {
-  position: absolute; z-index: 1; left: 6px; top: 8px; bottom: 8px;
-  width: 6px; border-radius: 6px; overflow: hidden;
-  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.55), 0 1px 3px rgb(0 0 0 / 0.25);
-  pointer-events: none;
-}
-.kb-strip-img { width: 16px; border-radius: 7px; background: #0003; }
-.kb-strip-img img { display: block; }
-
+/* Cover on top of the card (Trello style): colour band or image */
+.kb-cover-c { height: 34px; }
+.kb-cover-i { height: 128px; overflow: hidden; background: rgb(0 0 0 / 0.2); }
+.kb-cover-i img { display: block; }
 .kb-body { padding: 10px 12px 10px 13px; }
-.kb-has-strip .kb-body { padding-left: 21px; }
-.kb-has-strip:has(.kb-strip-img) .kb-body { padding-left: 31px; }
+
 .kb-meta {
   display: flex; align-items: center; gap: 8px;
   min-height: 18px; margin-bottom: 4px; padding-right: 26px;
@@ -223,6 +216,7 @@
   backdrop-filter: blur(var(--kb-blur)) saturate(150%);
 }
 .kb-tone-dark {
+  --background: 225 10% 12%; --accent: 225 9% 28%; --accent-foreground: 0 0% 97%; --popover: 225 10% 15%; --popover-foreground: 0 0% 97%;
   --foreground: 0 0% 97%; --muted-foreground: 225 10% 72%; --muted: 225 9% 26%;
   --border: 225 9% 32%; --card: 225 10% 17%;
 }
@@ -234,6 +228,7 @@
 .kb-tone-dark .kb-colfoot { border-top-color: rgb(255 255 255 / 0.08); }
 .kb-tone-dark .kb-tpl { background: rgb(255 255 255 / 0.06); border-color: rgb(255 255 255 / 0.2); }
 .kb-tone-light {
+  --background: 0 0% 100%; --accent: 220 14% 90%; --accent-foreground: 222 25% 14%; --popover: 0 0% 100%; --popover-foreground: 222 25% 14%;
   --foreground: 222 25% 14%; --muted-foreground: 220 9% 42%; --muted: 220 14% 93%;
   --border: 220 13% 86%; --card: 0 0% 100%;
 }
@@ -353,3 +348,96 @@
 }
 /* Personalização: no blur/dim over the board, so changes are seen live */
 body:has(.kbl-dlg) .ui-side-overlay { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* ===== Open card = side panel on the PC (compact; "Comentários" expands it with comments/activity) ===== */
+@media (min-width: 768px) {
+  [data-ui="dialog"][data-side].tdx.tdx-sp {
+    width: min(580px, calc(100vw - 24px)) !important; height: auto !important; max-height: none !important;
+    border-radius: 22px !important; overflow: hidden !important;
+    transition: width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  [data-ui="dialog"][data-side].tdx.tdx-sp.tdx-wide { width: min(960px, calc(100vw - 24px)) !important; }
+  .tdx.tdx-sp .tdx-head { padding-right: 176px !important; }
+  /* expand/collapse comments: icon only, right under the close button */
+  .tdx-sp .tdx-xbtn {
+    position: absolute; z-index: 5; top: 42px; right: 10px;
+    display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0;
+    border-radius: 8px !important; color: hsl(var(--foreground)); background: transparent; opacity: .75;
+    transition: background-color 0.12s ease, opacity 0.12s ease;
+  }
+  .tdx-sp .tdx-xbtn:hover { opacity: 1; background: hsl(var(--muted)); }
+  .tdx-sp .tdx-xbtn b { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; font-size: 9.5px; line-height: 15px; text-align: center; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+  .tdx-sp.tdx-wide .tdx-xbtn { display: none; }
+  .tdx-sp .tdx-xin { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: auto; margin-right: 4px; border-radius: 8px !important; opacity: .75; }
+  .tdx-sp .tdx-xin:hover { opacity: 1; background: hsl(var(--muted)); }
+  .tdx-glass.tdx-sp:not(.tdx-wide) .tdx-xbtn { top: 54px; right: 22px; color: #fff; }
+  .tdx-glass.tdx-sp:not(.tdx-wide) .tdx-xbtn:hover { background: rgb(0 0 0 / 0.3); }
+  .tdx-glass.tdx-sp:not(.tdx-wide) > button.absolute { top: 28px; right: 28px; color: #fff; opacity: 0.85; }
+}
+
+/* ===== Other mural views (Lista, Calendário, Linha do tempo, Carga, Relatórios): glass modules with the same look as the columns ===== */
+.bvx-full.kb-alt { padding: 14px 16px 0; }
+.bvx-full.kb-alt > .bvx { background: transparent; border: 0; box-shadow: none; gap: 12px; overflow: visible; }
+.kb-alt > .bvx > .bvx-bar, .kb-alt > .bvx > .bvx-bulk, .kb-alt > .bvx > .bvx-scroll:not(.in-pg), .kb-alt > .bvx > .bvx-cal, .kb-alt > .bvx > .tl-wrap,
+.kb-alt .in-kpis, .kb-alt .in-card {
+  background: color-mix(in srgb, var(--kb-colbg) var(--kb-alpha), transparent);
+  border: 1px solid color-mix(in srgb, var(--kb-colbg) 70%, rgb(255 255 255 / 0.25));
+  border-radius: 18px;
+}
+.kb-tone-dark.kb-alt > .bvx > *, .kb-tone-dark.kb-alt .in-kpis, .kb-tone-dark.kb-alt .in-card { border-color: rgb(255 255 255 / 0.09); }
+.kb-alt.kb-glass > .bvx > .bvx-bar, .kb-alt.kb-glass > .bvx > .bvx-bulk, .kb-alt.kb-glass > .bvx > .bvx-scroll:not(.in-pg), .kb-alt.kb-glass > .bvx > .bvx-cal, .kb-alt.kb-glass > .bvx > .tl-wrap,
+.kb-alt.kb-glass .in-kpis, .kb-alt.kb-glass .in-card {
+  -webkit-backdrop-filter: blur(var(--kb-blur)) saturate(150%);
+  backdrop-filter: blur(var(--kb-blur)) saturate(150%);
+}
+.kb-alt > .bvx > .bvx-bar { border-bottom: 1px solid rgb(255 255 255 / 0.09); flex-shrink: 0; }
+.kb-tone-light.kb-alt > .bvx > .bvx-bar { border-bottom-color: color-mix(in srgb, var(--kb-colbg) 70%, rgb(0 0 0 / 0.12)); }
+/* the floating Planejador/Quadro bar sits in the gap under the modules */
+.bvx-full.kb-alt > .bvx > :last-child { margin-bottom: 76px; }
+.bvx-full.kb-alt .bvx-scroll, .bvx-full.kb-alt .bvx-cal, .bvx-full.kb-alt .tl-wrap { padding-bottom: 0; }
+.bvx-full.kb-alt .in-pg { padding-bottom: 0; }
+/* sticky headers keep a near-solid version of the module colour so rows scroll under them */
+.kb-alt .bvx-tbl th, .kb-alt .bvx-dow, .kb-alt .tl-lh, .kb-alt .tl-head, .kb-alt .tl-left {
+  background: color-mix(in srgb, var(--kb-colbg) 96%, transparent);
+}
+/* Relatórios: KPI strip and every panel are their own module */
+.kb-alt .in-pg { overflow: auto; }
+.kb-alt .in-kpis { margin: 0 0 12px; overflow: hidden; }
+.kb-alt .in-grid { margin: 0 0 12px; gap: 12px; }
+.kb-alt .in-wide { margin: 0 0 12px; }
+.kb-alt .in-grid .in-wide { margin: 0; }
+.kb-alt .bvx-btn { background: rgb(255 255 255 / 0.06); }
+.kb-tone-light.kb-alt .bvx-btn { background: hsl(var(--card)); }
+
+/* compact card panel: calm single column, smaller action chips */
+@media (min-width: 768px) {
+  .tdx.tdx-sp .tdx-top, .tdx.tdx-sp .tdx-top:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .tdx.tdx-sp .tdx-main { padding: 6px 14px 0; }
+  .tdx.tdx-sp .tdx-sec .flex-wrap { gap: 5px; }
+  .tdx.tdx-sp .tdx-sec .flex-wrap > button, .tdx.tdx-sp .tdx-sec .flex-wrap > * > button { height: 30px !important; padding: 0 8px !important; font-size: 11.5px !important; gap: 4px !important; white-space: nowrap; }
+  .tdx.tdx-sp .tdx-sec .flex-wrap > button svg, .tdx.tdx-sp .tdx-sec .flex-wrap > * > button svg { width: 14px; height: 14px; }
+  .tdx.tdx-sp .tdx-foot { flex-wrap: nowrap !important; padding: 10px 14px !important; gap: 6px !important; }
+  .tdx.tdx-sp .tdx-foot button { height: 32px !important; padding: 0 9px !important; font-size: 12px !important; gap: 6px !important; white-space: nowrap; }
+  .tdx.tdx-sp:not(.tdx-wide) .tdx-foot .tdx-close { display: none; }
+  .tdx.tdx-sp .tdx-title { font-size: 21px; }
+  .tdx.tdx-sp .tdx-stage { min-width: 64px; font-size: 11.5px; }
+  .tdx.tdx-sp .tdx-head { padding-right: 52px !important; }
+  /* cover image = background of the title block (no separate cover band) */
+  .tdx .tdx-head.tdx-head-img { overflow: hidden; color: #fff; min-height: 150px; display: flex; flex-direction: column; justify-content: flex-end; --foreground: 0 0% 100%; --muted-foreground: 0 0% 88%; }
+  .tdx .tdx-head.tdx-head-img::before { display: none; }
+  .tdx .tdx-head-img > * { position: relative; z-index: 1; }
+  .tdx .tdx-head-img > .tdx-hbg { position: absolute; inset: 0; z-index: 0; }
+  .tdx .tdx-head-img > .tdx-hbg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(0 0 0 / 0.35) 0%, rgb(0 0 0 / 0.15) 40%, rgb(0 0 0 / 0.72) 100%); }
+  .tdx .tdx-head-img .tdx-stages { margin-bottom: auto; padding-bottom: 14px; }
+  .tdx .tdx-head-img .tdx-stage { background: rgb(0 0 0 / 0.35); color: rgb(255 255 255 / 0.85); }
+  .tdx .tdx-head-img .tdx-stage.past { background: rgb(255 255 255 / 0.25); color: #fff; }
+  .tdx .tdx-head-img .tdx-stage.cur { background: #fff; color: #14161b; }
+  .tdx .tdx-head-img .tdx-title { text-shadow: 0 1px 8px rgb(0 0 0 / 0.45); }
+}
+
+.kb-alt .bvx-stack .bvx-av { box-shadow: 0 0 0 2px color-mix(in srgb, var(--kb-colbg) 90%, #000); }
+.kb-alt .bvx-day.out { background: rgb(0 0 0 / 0.12); }
+.kb-tone-light.kb-alt .bvx-day.out { background: rgb(0 0 0 / 0.03); }
+.kb-alt .bvx-day { border-color: rgb(255 255 255 / 0.07); }
+.kb-tone-light.kb-alt .bvx-day { border-color: hsl(var(--border)); }
+.kb-tone-dark.kb-alt .in-k b.g { color: #4ade80; } .kb-tone-dark.kb-alt .in-k b.r { color: #f87171; }
