@@ -287,3 +287,5 @@
 .dk-pg .rh-tl-ev{align-self:center;height:24px;margin:0 2px;border-radius:6px;font-size:11px;font-weight:600;color:#fff;padding:0 8px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:1}
 .dk-pg .rh-tl-none{padding:28px;text-align:center;color:hsl(var(--muted-foreground));font-size:13px}
 .dk-pg .k-ferias{background:#2f7d5b}.dk-pg .k-folga{background:#3b6fd8}.dk-pg .k-atestado{background:#c2513d}.dk-pg .k-licenca{background:#8a5cc7}.dk-pg .k-home_office{background:#c88a1c}.dk-pg .k-outro,.dk-pg .k-ausente{background:#6b7280}
+
+.dk-pg .rh-head.rh-head-acts{justify-content:flex-end}

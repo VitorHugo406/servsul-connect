@@ -898,11 +898,7 @@ export function CalendarSection() {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="ewvon-calendar-shell flex flex-col h-full min-h-0 overflow-hidden">
       <Tabs value={viewMode} onValueChange={(v) => setViewMode(v as any)} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-        <div className="ewvon-calendar-header flex flex-wrap items-center justify-between gap-3 px-4 py-2 border-b border-border/70 flex-shrink-0">
-          <div className="min-w-0">
-            <h3 className="font-display text-base font-semibold tracking-tight text-foreground">Calendário</h3>
-            <p className="text-muted-foreground text-[10px]">Reuniões, lembretes e prazos</p>
-          </div>
+        <div className="ewvon-calendar-header flex flex-wrap items-center justify-end gap-3 px-4 py-2 border-b border-border/70 flex-shrink-0">
           <div className="flex items-center gap-2 flex-wrap">
             {myInvites.length > 0 && (
               <Badge variant="destructive" className="gap-1"><Bell className="h-3 w-3" /> {myInvites.length} convite(s)</Badge>

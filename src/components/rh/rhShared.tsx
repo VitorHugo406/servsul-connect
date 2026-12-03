@@ -39,9 +39,10 @@ export function Av({ p, size = 32 }: { p?: Person | null; size?: number }) {
     : <span className="flex shrink-0 items-center justify-center rounded-full bg-muted font-semibold text-foreground/80" style={{ width: size, height: size, fontSize: Math.max(10, size * 0.36) }}>{initials(n) || '?'}</span>;
 }
 
-/** Cabeçalho de uma área do RH: título, uma frase do que se faz ali e as ações. */
+/** Ações de uma área do RH. Sem título (owner 03/12/2026: nenhuma aba tem cabeçalho); `title` fica só para leitores de tela. */
 export function RhHead({ title, children }: { title: string; desc?: string; children?: ReactNode }) {
-  return <div className="rh-head"><h2>{title}</h2>{children ? <div className="rh-acts">{children}</div> : null}</div>;
+  if (!children) return <h2 className="sr-only">{title}</h2>;
+  return <div className="rh-head rh-head-acts"><h2 className="sr-only">{title}</h2><div className="rh-acts">{children}</div></div>;
 }
 /** Seção com título, contagem e ações à direita. */
 export function RhSec({ title, n, right, attn, children }: { title: string; n?: number; right?: ReactNode; attn?: boolean; children: ReactNode }) {

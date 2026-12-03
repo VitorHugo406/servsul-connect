@@ -759,14 +759,7 @@ export function DocumentationSection() {
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-        <div className="flex items-center gap-3">
-          <BookOpen className="h-6 w-6 text-primary" />
-          <div>
-            <h1 className="text-lg font-bold">Documentação Técnica</h1>
-            <p className="text-xs text-muted-foreground">Ewvor — Ewvor</p>
-          </div>
-        </div>
+      <div className="flex items-center justify-end px-6 py-3 border-b border-border">
         <Button onClick={handleDownloadPDF} disabled={generating} size="sm" className="gap-2">
           <Download className="h-4 w-4" />
           {generating ? 'Gerando...' : 'Baixar PDF'}

@@ -141,14 +141,7 @@ export function EventHistorySection() {
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="p-6 space-y-6">
-      <div>
-        <h3 className="font-display text-2xl font-bold text-foreground flex items-center gap-2">
-          Eventos Mensais
-        </h3>
-        <p className="text-muted-foreground">Historico de campanhas de conscientizacao e datas comemorativas</p>
-      </div>
-
-      <ScrollArea className="h-[calc(100vh-200px)]">
+      <ScrollArea className="h-[calc(100vh-130px)]">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {events.map((event, index) => {
             const isCurrentMonth = index === currentMonth;

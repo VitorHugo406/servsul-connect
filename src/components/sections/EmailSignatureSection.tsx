@@ -276,7 +276,7 @@ function EmailSignatureInner() {
     <div className="dk-pg">
       <div className="dk-panel">
         <div className="dk-bar">
-          <div><b className="text-[15px] font-semibold">Visuais de assinatura <span className="ml-1 text-muted-foreground">{templates.length}</span></b><p className="text-xs text-muted-foreground">Cada pessoa escolhe o visual e copia a própria assinatura em Meu Perfil.</p></div>
+          <span className="text-sm text-muted-foreground">{templates.length} {templates.length === 1 ? 'visual' : 'visuais'}</span>
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2.5 text-sm" title="Quando desligado, a assinatura não aparece no Meu Perfil dos colaboradores">
               <Switch checked={d.showToUsers} onCheckedChange={(v) => void toggleShow(v)} aria-label="Mostrar a assinatura para os colaboradores" />
