@@ -81,3 +81,8 @@
 .sg-pg .sg-ibimg{border-style:dashed}
 .sg-pg .sg-ibimg.sg-on{border-style:solid}
 .sg-pg .sg-imth{width:26px;height:26px;border-radius:8px;object-fit:cover;display:block}
+/* Same shell as RH (owner 03/12/2026): side panel + content panel, 12px gaps, both full height */
+.dk-pg.sg-pg.sg-pg:first-child,.dk-pg.sg-pg{padding:12px!important;gap:12px;grid-template-columns:288px minmax(0,1fr)}
+.sg-pg > aside.sg-panel{align-self:stretch;height:100%}
+.sg-pg .sg-li{background:transparent}
+@media (max-width:1100px){.dk-pg.sg-pg{grid-template-columns:1fr}}

@@ -284,6 +284,13 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
     </div>
   ) : null;
   const { comments, addComment, loading: commentsLoading } = useTaskComments(task?.id || null);
+  // smooth opening: the slide runs first, the secondary blocks (time, approval, links, activity timeline) mount right after it
+  const [heavy, setHeavy] = useState(false);
+  useEffect(() => {
+    if (!open) { setHeavy(false); return; }
+    let t = 0; const r = requestAnimationFrame(() => { t = window.setTimeout(() => setHeavy(true), 300); });
+    return () => { cancelAnimationFrame(r); window.clearTimeout(t); };
+  }, [open, task?.id]);
   const { subtasks, addSubtask, toggleSubtask, deleteSubtask, updateSubtask, reorderSubtasks, completed, total, loading: subtasksLoading } = useSubtasks(task?.id || null, boardId);
   const { groups, addGroup, deleteGroup, loading: groupsLoading } = useSubtaskGroups(task?.id || null);
   const { activities, loading: activitiesLoading } = useTaskActivities(task?.id || null);
@@ -1404,11 +1411,11 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
                 {showDecisions || decisions.length ? <div className="tdx-box">{L(renderDecisions())}</div> : null}
                 {groups.length || subtasks.length ? <div className="tdx-box">{renderProgress()}{renderSubtasks()}</div> : <div className="tdx-hide">{renderSubtasks()}</div>}
               </div>
-              <div className="tdx-col tdx-aside tdx-more">
+              {heavy ? <div className="tdx-col tdx-aside tdx-more">
                 {!task.is_template && boardId ? <CardExtrasPanel only="rest" task={task as never} boardId={boardId} readOnly={warLocked} showLinks={extraOpen.has('links')} showDeps={extraOpen.has('deps')} conclusionIds={new Set((columns || []).filter((c) => (c as { is_conclusion?: boolean }).is_conclusion).map((c) => c.id))} /> : null}
                 {!task.is_template ? <TaskTimeTracker taskId={task.id} forceOpen={extraOpen.has('time')} /> : null}
                 {!task.is_template && boardId && hasApprovals ? <CardApproval taskId={task.id} columns={(columns || []) as never} users={(allUsers || []) as never} readOnly={warLocked} forceOpen={extraOpen.has('approval')} onClose={() => setExtraOpen((x) => { const n = new Set(x); n.delete('approval'); return n; })} /> : null}
-              </div>
+              </div> : null}
             </div>
           </ScrollArea>
           </div>
@@ -1417,7 +1424,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
           <aside className="tdx-side w-[380px] flex-shrink-0 flex flex-col min-h-0 border-l border-border" aria-hidden={!wide} {...(!wide ? { inert: '' } : {})}>
             {commentsHeader}
             <ScrollArea className="flex-1">
-              {renderTimeline()}
+              {heavy || wide ? renderTimeline() : null}
             </ScrollArea>
             {renderCommentInput()}
           </aside>

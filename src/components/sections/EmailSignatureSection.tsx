@@ -273,20 +273,10 @@ function EmailSignatureInner() {
   if (!canManage) return <div className="dk-pg"><div className="dk-panel dk-empty">Só administradores e quem tem a permissão "Criar visuais de assinatura" configuram os visuais. Sua assinatura fica em Meu Perfil.</div></div>;
 
   return (
-    <div className="dk-pg">
-      <div className="dk-panel">
-        <div className="dk-bar">
-          <span className="text-sm text-muted-foreground">{templates.length} {templates.length === 1 ? 'visual' : 'visuais'}</span>
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="flex items-center gap-2.5 text-sm" title="Quando desligado, a assinatura não aparece no Meu Perfil dos colaboradores">
-              <Switch checked={d.showToUsers} onCheckedChange={(v) => void toggleShow(v)} aria-label="Mostrar a assinatura para os colaboradores" />
-              <span><b className="font-medium">Mostrar para os colaboradores</b><span className="block text-xs text-muted-foreground">No fim do Meu Perfil, com o botão de copiar</span></span>
-            </label>
-            <button type="button" className="dk-btn pri" onClick={startNew}><Plus className="h-4 w-4" />Novo visual</button>
-          </div>
-        </div>
-          <div className="grid gap-0 lg:grid-cols-[300px_minmax(0,1fr)]">
-            <div className="flex flex-col gap-2 border-r border-border p-4">
+    <div className="dk-pg rh-pg">
+      <div className="rh-shell rh-shell-wide">
+            <aside className="rh-side" aria-label="Visuais de assinatura">
+              <div className="flex items-center justify-between gap-2"><span className="rh-side-h">Visuais · {templates.length}</span><button type="button" className="dk-btn pri !h-8 !px-3 !text-[13px]" onClick={startNew}><Plus className="h-4 w-4" />Novo</button></div>
               {templates.length === 0 ? <p className="dk-empty !p-6 text-sm">Nenhum visual ainda. Crie o primeiro; ele vira o padrão da empresa.</p> : null}
               {templates.map((t) => (
                 <button key={t.id} type="button" onClick={() => startEdit(t)} className={`ui-btn flex flex-col items-start gap-2 rounded-xl border p-3 text-left transition-colors ${edit?.id === t.id ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/50'}`}>
@@ -296,7 +286,14 @@ function EmailSignatureInner() {
                     : <span className="pointer-events-none block max-h-[86px] w-full overflow-hidden rounded-lg bg-white p-2" style={{ zoom: 0.55 }} dangerouslySetInnerHTML={{ __html: renderSignature(t.config, base) }} />}
                 </button>
               ))}
-            </div>
+              <div className="rh-side-f">
+                <label className="rh-set" title="Quando desligado, a assinatura não aparece no Meu Perfil dos colaboradores">
+                  <span><b>Mostrar para os colaboradores</b><small>No fim do Meu Perfil, com o botão de copiar</small></span>
+                  <Switch checked={d.showToUsers} onCheckedChange={(v) => void toggleShow(v)} aria-label="Mostrar a assinatura para os colaboradores" />
+                </label>
+              </div>
+            </aside>
+            <main className="rh-body">
             {edit ? (
               <div className="grid gap-6 p-6 xl:grid-cols-[minmax(0,440px)_minmax(0,1fr)]">
                 <div className="flex flex-col gap-4 xl:max-h-[calc(100vh-220px)] xl:overflow-y-auto xl:pr-2">
@@ -423,7 +420,7 @@ function EmailSignatureInner() {
                 <button type="button" className="dk-btn pri" onClick={startNew}><Plus className="h-4 w-4" />Novo visual</button>
               </div>
             )}
-          </div>
+            </main>
       </div>
     </div>
   );

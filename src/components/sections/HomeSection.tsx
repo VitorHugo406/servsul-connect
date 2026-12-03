@@ -6,8 +6,10 @@ import { motion } from 'framer-motion';
 import {
   Activity, ArrowRight, ArrowUpRight, Bell, Cake,
   CheckCircle2, CircleDashed, Clock3, MessageSquare, Plus, Sparkles,
-  TrendingUp, ListTodo, CalendarDays, ChevronRight,
+  TrendingUp, ListTodo, CalendarDays, ChevronRight, SlidersHorizontal,
 } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Switch } from '@/components/ui/switch';
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer,
   Tooltip, XAxis, YAxis,
@@ -78,6 +80,12 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [messageHistory, setMessageHistory] = useState<MessageRow[]>([]);
   const [loadingMetrics, setLoadingMetrics] = useState(true);
+  // "Sua atividade" settings (owner 03/12/2026: the comparison lives here, behind one adjust icon)
+  const [cmp, setCmpState] = useState<{ days: number; prev: boolean; msgs: boolean; tasks: boolean }>(() => {
+    try { const v = JSON.parse(localStorage.getItem('ewvon:home-activity') || 'null'); if (v && [7, 14, 30].includes(v.days)) return { days: v.days, prev: !!v.prev, msgs: v.msgs !== false, tasks: v.tasks !== false }; } catch { /* ignore */ }
+    return { days: 7, prev: false, msgs: true, tasks: true };
+  });
+  const setCmp = (p: Partial<typeof cmp>) => setCmpState((c) => { const n = { ...c, ...p }; if (!n.msgs && !n.tasks) n.msgs = true; try { localStorage.setItem('ewvon:home-activity', JSON.stringify(n)); } catch { /* ignore */ } return n; });
 
   useEffect(() => {
     if (!profile?.id) {
@@ -88,7 +96,7 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
     let cancelled = false;
     const loadMetrics = async () => {
       setLoadingMetrics(true);
-      const since = startOfDay(subDays(new Date(), 6)).toISOString();
+      const since = startOfDay(subDays(new Date(), cmp.days * 2 - 1)).toISOString();
       const [taskResult, sectorMessages, directMessages] = await Promise.all([
         supabase
           .from('tasks')
@@ -118,14 +126,19 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
 
     void loadMetrics();
     return () => { cancelled = true; };
-  }, [profile?.id]);
+  }, [profile?.id, cmp.days]);
 
   const displayName = profile?.display_name || profile?.name || 'Usuário';
   const initials = displayName.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
   const todayStart = startOfDay(new Date());
   const tasksToday = tasks.filter((task) => task.created_at && new Date(task.created_at) >= todayStart);
   const completedToday = tasks.filter((task) => task.completed_at && new Date(task.completed_at) >= todayStart).length;
-  const completedLast7 = tasks.filter((task) => task.completed_at && new Date(task.completed_at) >= startOfDay(subDays(new Date(), 6))).length;
+  const curStart = startOfDay(subDays(new Date(), cmp.days - 1));
+  const prevStart = startOfDay(subDays(new Date(), cmp.days * 2 - 1));
+  const inCur = (d?: string | null) => !!d && new Date(d) >= curStart;
+  const inPrev = (d?: string | null) => !!d && new Date(d) >= prevStart && new Date(d) < curStart;
+  const completedLast7 = tasks.filter((task) => inCur(task.completed_at)).length;
+  const completedPrev = tasks.filter((task) => inPrev(task.completed_at)).length;
   const openTasks = tasks.filter((task) => !task.completed_at && !['done', 'completed'].includes((task.status || '').toLowerCase()));
   const todayBirthdays = birthdayPeople.filter((person) => person.isToday);
   const visibleBirthdays = birthdayPeople.slice(0, 4);
@@ -155,17 +168,24 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
     }).sort((a, b) => b.value - a.value).slice(0, 5);
   }, [tasks, columnNames]);
 
-  const activityData = useMemo(() => Array.from({ length: 7 }, (_, index) => {
-    const day = startOfDay(subDays(new Date(), 6 - index));
+  const activityData = useMemo(() => Array.from({ length: cmp.days }, (_, index) => {
+    const day = startOfDay(subDays(new Date(), cmp.days - 1 - index));
+    const pday = subDays(day, cmp.days);
+    const cnt = (d: Date) => ({
+      m: messageHistory.filter((message) => message.created_at && isSameDay(new Date(message.created_at), d)).length,
+      t: tasks.filter((task) => task.completed_at && isSameDay(new Date(task.completed_at), d)).length,
+    });
+    const c = cnt(day); const p = cnt(pday);
     return {
-      day: format(day, 'EEE', { locale: ptBR }).replace('.', ''),
-      fullDate: format(day, 'dd/MM', { locale: ptBR }),
-      mensagens: messageHistory.filter((message) => message.created_at && isSameDay(new Date(message.created_at), day)).length,
-      tarefas: tasks.filter((task) => task.completed_at && isSameDay(new Date(task.completed_at), day)).length,
+      day: cmp.days === 7 ? format(day, 'EEE', { locale: ptBR }).replace('.', '') : format(day, 'dd/MM', { locale: ptBR }),
+      fullDate: format(day, 'dd/MM', { locale: ptBR }) + (cmp.prev ? ` (vs ${format(pday, 'dd/MM', { locale: ptBR })})` : ''),
+      mensagens: c.m, tarefas: c.t, mensagensAnt: p.m, tarefasAnt: p.t,
     };
-  }), [messageHistory, tasks]);
+  }), [messageHistory, tasks, cmp.days, cmp.prev]);
 
-  const totalMessages7 = messageHistory.length;
+  const totalMessages7 = messageHistory.filter((m) => inCur(m.created_at)).length;
+  const totalMessagesPrev = messageHistory.filter((m) => inPrev(m.created_at)).length;
+  const delta = (a: number, b: number) => { if (!cmp.prev) return null; const d = b ? Math.round(((a - b) / b) * 100) : (a ? 100 : 0); return <span className={'ml-1.5 align-middle text-[11px] font-semibold ' + (d > 0 ? 'text-emerald-600' : d < 0 ? 'text-red-500' : 'text-zinc-400')}>{d > 0 ? '+' : ''}{d}%</span>; };
   const completionRate = tasks.length ? Math.round((tasks.filter((task) => task.completed_at || ['done', 'completed'].includes((task.status || '').toLowerCase())).length / tasks.length) * 100) : 0;
 
   const metrics = [
@@ -285,9 +305,23 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700"><TrendingUp className="h-4 w-4" /></span><h2 className="font-semibold tracking-tight text-zinc-900">Sua atividade</h2></div>
-              <p className="mt-1 pl-10 text-sm text-zinc-500">Mensagens enviadas e tarefas concluídas · 7 dias</p>
+              <p className="mt-1 pl-10 text-sm text-zinc-500">Mensagens enviadas e tarefas concluídas · {cmp.days} dias{cmp.prev ? ' · tracejado = período anterior' : ''}</p>
             </div>
-            <Badge variant="outline" className="rounded-full border-zinc-200 bg-white/70 text-zinc-500">Últimos 7 dias</Badge>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="rounded-full border-zinc-200 bg-white/70 text-zinc-500">Últimos {cmp.days} dias</Badge>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button type="button" aria-label="Ajustar gráfico e comparação" title="Ajustar gráfico e comparação" className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-200 bg-white/70 text-zinc-500 hover:bg-white hover:text-zinc-900"><SlidersHorizontal className="h-4 w-4" /></button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-64 rounded-2xl p-3">
+                  <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Período</p>
+                  <div className="mb-3 flex gap-1.5">{[7, 14, 30].map((d) => <button key={d} type="button" className="ui-chip flex-1" aria-pressed={cmp.days === d} onClick={() => setCmp({ days: d })}>{d} dias</button>)}</div>
+                  <label className="mb-3 flex items-center justify-between gap-3 text-sm"><span><b className="font-medium">Comparar com o período anterior</b><span className="block text-xs text-muted-foreground">Os {cmp.days} dias antes, em linha tracejada</span></span><Switch checked={cmp.prev} onCheckedChange={(v) => setCmp({ prev: v })} /></label>
+                  <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Mostrar</p>
+                  <div className="flex gap-1.5"><button type="button" className="ui-chip flex-1" aria-pressed={cmp.msgs} onClick={() => setCmp({ msgs: !cmp.msgs })}>Mensagens</button><button type="button" className="ui-chip flex-1" aria-pressed={cmp.tasks} onClick={() => setCmp({ tasks: !cmp.tasks })}>Tarefas</button></div>
+                </PopoverContent>
+              </Popover>
+            </div>
           </div>
           <div className="h-[240px] w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -300,14 +334,16 @@ export function HomeSection({ onNavigate }: HomeSectionProps) {
                 <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: '#a1a1aa', fontSize: 11 }} dy={8} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fill: '#a1a1aa', fontSize: 11 }} allowDecimals={false} />
                 <Tooltip contentStyle={chartTooltipStyle} labelFormatter={(_, payload) => payload?.[0]?.payload?.fullDate || ''} />
-                <Area type="monotone" dataKey="mensagens" name="Mensagens" stroke="#52525b" strokeWidth={2.5} fill="url(#ewvonMessagesFill)" activeDot={{ r: 4, strokeWidth: 0 }} />
-                <Area type="monotone" dataKey="tarefas" name="Tarefas concluídas" stroke="#a1a1aa" strokeWidth={2.5} fill="url(#ewvonTasksFill)" activeDot={{ r: 4, strokeWidth: 0 }} />
+                {cmp.msgs ? <Area type="monotone" dataKey="mensagens" name="Mensagens" stroke="#52525b" strokeWidth={2.5} fill="url(#ewvonMessagesFill)" activeDot={{ r: 4, strokeWidth: 0 }} /> : null}
+                {cmp.tasks ? <Area type="monotone" dataKey="tarefas" name="Tarefas concluídas" stroke="#a1a1aa" strokeWidth={2.5} fill="url(#ewvonTasksFill)" activeDot={{ r: 4, strokeWidth: 0 }} /> : null}
+                {cmp.prev && cmp.msgs ? <Area type="monotone" dataKey="mensagensAnt" name="Mensagens (anterior)" stroke="#52525b" strokeOpacity={0.5} strokeWidth={1.6} strokeDasharray="5 5" fill="transparent" activeDot={false} /> : null}
+                {cmp.prev && cmp.tasks ? <Area type="monotone" dataKey="tarefasAnt" name="Tarefas (anterior)" stroke="#a1a1aa" strokeOpacity={0.6} strokeWidth={1.6} strokeDasharray="5 5" fill="transparent" activeDot={false} /> : null}
               </AreaChart>
             </ResponsiveContainer>
           </div>
           <div className="mt-3 flex flex-wrap gap-5 border-t border-zinc-100 pt-4">
-            <div><p className="text-xs text-zinc-400">Mensagens no período</p><p className="mt-1 text-lg font-semibold text-zinc-900">{loadingMetrics ? '—' : totalMessages7}</p></div>
-            <div><p className="text-xs text-zinc-400">Tarefas concluídas</p><p className="mt-1 text-lg font-semibold text-zinc-900">{loadingMetrics ? '—' : completedLast7}</p></div>
+            <div><p className="text-xs text-zinc-400">Mensagens no período</p><p className="mt-1 text-lg font-semibold text-zinc-900">{loadingMetrics ? '—' : totalMessages7}{loadingMetrics ? null : delta(totalMessages7, totalMessagesPrev)}</p></div>
+            <div><p className="text-xs text-zinc-400">Tarefas concluídas</p><p className="mt-1 text-lg font-semibold text-zinc-900">{loadingMetrics ? '—' : completedLast7}{loadingMetrics ? null : delta(completedLast7, completedPrev)}</p></div>
             <div><p className="text-xs text-zinc-400">Conclusão das tarefas</p><p className="mt-1 text-lg font-semibold text-zinc-900">{loadingMetrics ? '—' : `${completionRate}%`}</p></div>
           </div>
         </motion.div>

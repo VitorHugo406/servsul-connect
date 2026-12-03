@@ -24,9 +24,29 @@ html.dark :is(.ewvon-sidebar, .ewvon-brand, .ewvon-quick-nav, .ewvon-global-cale
 html :is(.ewvon-brand, .ewvon-actions) .ewvon-dash-flag { background: hsl(var(--foreground) / .05) !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html :is(.ewvon-quick-nav, .ewvon-actions, .ewvon-sidebar nav) button:not([aria-current="page"]):hover { background: hsl(var(--foreground) / .07) !important; }
 
-/* With a background effect the content panel lets a little of it through (no blur: it would repaint every frame) */
-html[data-shell-bg]:not([data-shell-bg="plain"]) .ewvon-main:not(.ew *) { background: hsl(var(--card) / .9) !important; }
-html[data-shell-bg="photo"] .ewvon-main:not(.ew *), html[data-shell-bg="season"].dark .ewvon-main:not(.ew *) { background: hsl(var(--card) / .93) !important; }
+/* Every tab is glass too (owner 03/12/2026: "o fundo das abas também com aspecto de vidro, todas as abas").
+   The main panel is ONE blurred glass layer; inside it the surface tokens become translucent (`--card` carries its own
+   alpha), so every panel, card and input of every section shows the glass without blurring again. `--card-solid` /
+   `--bg-solid` keep the theme's opaque values (computed on :root, where the presets write the tokens). Dialogs and
+   popovers are portaled outside .ewvon-main and stay solid. `hsl(var(--card) / x)` becomes invalid inside (double alpha)
+   and simply paints nothing, which is what a glass surface wants anyway. */
+:root { --card-solid: var(--card); --bg-solid: var(--background); --muted-solid: var(--muted); }
+html .ewvon-main:not(.ew *) {
+  --card: var(--card-solid) / .5;
+  --background: var(--bg-solid) / .3;
+  background: hsl(var(--card-solid) / .5) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: inset 0 0 0 1px hsl(0 0% 100% / .6), 0 18px 50px -30px rgba(15, 23, 42, .35) !important;
+}
+html.dark .ewvon-main:not(.ew *) {
+  --card: var(--card-solid) / .45;
+  background: hsl(var(--card-solid) / .42) !important;
+  box-shadow: inset 0 0 0 1px hsl(0 0% 100% / .07), 0 18px 50px -30px rgba(0, 0, 0, .7) !important;
+}
+/* design-kit screens: white surfaces follow the glass card in light mode too, and their page roots are transparent */
+html:not(.dark) .ewvon-main { --dkx-bg-ffffff: hsl(var(--card)); --dkx-bg-fff: hsl(var(--card)); --dkx-bg-f6f7f9: hsl(var(--muted-solid) / .45); }
+html .ewvon-main > :is(.dk-pg, [class*="-pg"]):not(.nt-look), html .ewvon-main > div > .dk-pg { background: transparent !important; }
 
 /* ---------- 2. Background effects ---------- */
 .sb { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: hsl(var(--background)); }
@@ -164,3 +184,46 @@ html[data-season="natal"] .ewvon-sidebar:not(.ew *)::after {
 .sb-prev .sb-b { transform: scale(.35); transform-origin: 0 0; animation: none; }
 .sb-prev .sb-wv { height: 40%; }
 .sb-prev-card { position: absolute; left: 14px; right: 14px; top: 16px; bottom: 0; border-radius: 8px 8px 0 0; background: hsl(var(--card) / .9); z-index: 1; }
+
+/* Chat inside the glass panel: the frame is the glass itself, the conversation card a lighter veil (no solid block) */
+html .ewvon-main:not(.ew *) .chat-workspace { background: transparent !important; }
+html .ewvon-main:not(.ew *) .chat-workspace .chat-workspace-body > .chat-thread,
+html .ewvon-main:not(.ew *) .chat-workspace .chat-workspace-body > aside[aria-label^="Detalhes da conversa"] { background: hsl(var(--chat-surface) / .42) !important; }
+html .ewvon-main:not(.ew *) :is(.chat-history, .chat-thread, .chat-workspace .chat-history, .chat-workspace .chat-thread) { background-color: transparent !important; }
+html .ewvon-main:not(.ew *) .chat-thread .px-4.py-1\.5.text-xs { background: transparent; }
+html .ewvon-main:not(.ew *) :is(.chat-reaction, .chat-reaction-add) { border-color: transparent !important; }
+
+/* Side panels (dialogs on the right and sheets) are glass too (owner 03/12/2026): translucent card + blur;
+   tokens inside follow the same alpha trick as the main panel. Popovers opened from them are portaled and stay solid. */
+@media (min-width: 768px) {
+  html [data-ui="dialog"][data-side]:not(.tdx):not(.ew *),
+  html [data-ui="sheet"][data-panel]:not(.ew *) {
+    --card: var(--card-solid) / .5;
+    --background: var(--bg-solid) / .35;
+    background: hsl(var(--card-solid) / .66) !important;
+    -webkit-backdrop-filter: blur(26px) saturate(160%);
+    backdrop-filter: blur(26px) saturate(160%);
+    border-color: hsl(0 0% 100% / .55) !important;
+  }
+  html.dark [data-ui="dialog"][data-side]:not(.tdx):not(.ew *),
+  html.dark [data-ui="sheet"][data-panel]:not(.ew *) {
+    background: hsl(var(--card-solid) / .58) !important;
+    border-color: hsl(0 0% 100% / .09) !important;
+  }
+  html:not(.dark) :is([data-ui="dialog"][data-side], [data-ui="sheet"][data-panel]) { --dkx-bg-ffffff: hsl(var(--card)); --dkx-bg-fff: hsl(var(--card)); }
+}
+
+/* Cards and panels inside the glass main panel (Início and every tab): a light veil with a white hairline and a soft
+   sheen, so they read as glass on any theme, Blackout included (owner 03/12/2026). No nested backdrop blur (cost). */
+html .ewvon-main:not(.ew *) :is([data-ui="card"], .ewvon-glass-panel, .ewvon-glass-card, .dk-panel) {
+  background-color: hsl(var(--card-solid) / .34) !important;
+  background-image: linear-gradient(150deg, hsl(0 0% 100% / .1), hsl(0 0% 100% / 0) 55%) !important;
+  border-color: hsl(0 0% 100% / .55) !important;
+}
+html.dark .ewvon-main:not(.ew *) :is([data-ui="card"], .ewvon-glass-panel, .ewvon-glass-card, .dk-panel) {
+  background-color: hsl(var(--card-solid) / .3) !important;
+  background-image: linear-gradient(150deg, hsl(0 0% 100% / .07), hsl(0 0% 100% / .015) 60%) !important;
+  border-color: hsl(0 0% 100% / .1) !important;
+  box-shadow: inset 0 1px 0 hsl(0 0% 100% / .06) !important;
+}
+html .ewvon-main:not(.ew *) .ewvon-desktop-hero > .pointer-events-none.absolute { display: none; }

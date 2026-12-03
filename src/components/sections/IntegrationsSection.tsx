@@ -2,7 +2,7 @@ import { WebhooksCard } from '@/components/integrations/WebhooksCard';
 // Company admin: connect Slack, Microsoft Teams and WhatsApp.
 // Secrets go straight to the `integrations` edge function, which encrypts them; this screen never reads them back.
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, Send, Trash2 } from 'lucide-react';
+import { Loader2, Send, Trash2, Users, Box, Sparkles, MessageSquare, Webhook } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -132,14 +132,19 @@ export function IntegrationsSection() {
 
   if (!isAdmin) return <div className="dk-pg"><div className="dk-empty">Somente o administrador da empresa configura integrações.</div></div>;
   return (
-    <div className="dk-pg dk-cards">
-      {loading ? <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div> : (
-        <>
-          <div className="dk-seg" role="group" aria-label="Integrações" style={{ alignSelf: 'flex-start' }}>
-            {([['sistema', 'Sistema de RH'], ['dash', 'Dash 3D'], ['ia', 'IA'], ['msg', 'Mensagens'], ['hooks', 'Webhooks']] as const).map(([id, label]) => (
-              <button key={id} type="button" aria-pressed={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{label}</button>
+    <div className="dk-pg rh-pg">
+      <div className="rh-shell">
+        <aside className="rh-side" aria-label="Integrações">
+          <div className="rh-side-h">Integrações</div>
+          <nav>
+            {([['sistema', 'Sistema de RH', Users], ['dash', 'Dash 3D', Box], ['ia', 'IA', Sparkles], ['msg', 'Mensagens', MessageSquare], ['hooks', 'Webhooks', Webhook]] as const).map(([id, label, Icon]) => (
+              <button key={id} type="button" aria-current={tab === id ? 'page' : undefined} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}><Icon size={17} strokeWidth={1.8} />{label}</button>
             ))}
-          </div>
+          </nav>
+        </aside>
+        <main className="rh-body">
+      {loading ? <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div> : (
+        <div className="dk-cards flex flex-col">
           {tab === 'sistema' ? <HrCard view="sistema" /> : null}
           {tab === 'dash' ? <HrCard view="dash" /> : null}
           {tab === 'hooks' ? <WebhooksCard /> : null}
@@ -162,8 +167,10 @@ export function IntegrationsSection() {
           </div>
             </>
           ) : null}
-        </>
+        </div>
       )}
+        </main>
+      </div>
     </div>
   );
 }

@@ -354,9 +354,11 @@ body:has(.kbl-dlg) .ui-side-overlay { background: transparent !important; -webki
   [data-ui="dialog"][data-side].tdx.tdx-sp {
     width: min(580px, calc(100vw - 24px)) !important; height: auto !important; max-height: none !important;
     border-radius: 22px !important; overflow: hidden !important;
-    /* buttons.css forces transform:none !important on side dialogs (it beats keyframes), so the slide runs through a typed custom property */
-    transform: translateX(var(--tdx-x)) !important;
-    animation: tdx-in 0.46s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+    /* compositor-only slide: real transform keyframes (buttons.css leaves .tdx-sp out of its transform:none !important) */
+    transform: none;
+    will-change: transform, opacity;
+    contain: layout paint;
+    animation: tdx-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both !important;
     transition: width 0.46s cubic-bezier(0.32, 0.72, 0, 1);
   }
   [data-ui="dialog"][data-side].tdx.tdx-sp[data-state="closed"] { animation: tdx-out 0.22s cubic-bezier(0.4, 0, 1, 1) both !important; }
@@ -383,9 +385,10 @@ body:has(.kbl-dlg) .ui-side-overlay { background: transparent !important; -webki
   .tdx-glass.tdx-sp:not(.tdx-wide) > button.absolute { top: 28px; right: 28px; color: #fff; opacity: 0.85; }
   .tdx-glass.tdx-sp > button.absolute { transition: top 0.46s cubic-bezier(0.32, 0.72, 0, 1), right 0.46s cubic-bezier(0.32, 0.72, 0, 1), color 0.3s ease; }
 }
-@property --tdx-x { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@keyframes tdx-in { from { --tdx-x: 64px; opacity: 0; } 40% { opacity: 1; } to { --tdx-x: 0px; opacity: 1; } }
-@keyframes tdx-out { from { --tdx-x: 0px; opacity: 1; } to { --tdx-x: 40px; opacity: 0; } }
+@keyframes tdx-in { from { transform: translate3d(56px, 0, 0); opacity: 0; } 40% { opacity: 1; } to { transform: translate3d(0, 0, 0); opacity: 1; } }
+@keyframes tdx-out { from { transform: translate3d(0, 0, 0); opacity: 1; } to { transform: translate3d(36px, 0, 0); opacity: 0; } }
+/* no blur behind the open card: the overlay blur repainted the whole board on every frame of the slide */
+@media (min-width: 768px) { html body:has(.tdx-sp) .ui-side-overlay.ui-side-overlay { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
 @media (prefers-reduced-motion: reduce) {
   [data-ui="dialog"][data-side].tdx.tdx-sp, [data-ui="dialog"][data-side].tdx.tdx-sp[data-state="closed"] { animation-duration: 1ms !important; transition: none; }
 }

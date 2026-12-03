@@ -40,9 +40,9 @@ export function Av({ p, size = 32 }: { p?: Person | null; size?: number }) {
 }
 
 /** Ações de uma área do RH. Sem título (owner 03/12/2026: nenhuma aba tem cabeçalho); `title` fica só para leitores de tela. */
-export function RhHead({ title, children }: { title: string; desc?: string; children?: ReactNode }) {
-  if (!children) return <h2 className="sr-only">{title}</h2>;
-  return <div className="rh-head rh-head-acts"><h2 className="sr-only">{title}</h2><div className="rh-acts">{children}</div></div>;
+export function RhHead({ title, lead, children }: { title: string; desc?: string; lead?: ReactNode; children?: ReactNode }) {
+  if (!children && !lead) return <h2 className="sr-only">{title}</h2>;
+  return <div className={'rh-head rh-head-acts' + (lead ? ' rh-head-lead' : '')}><h2 className="sr-only">{title}</h2>{lead}<div className="rh-acts">{children}</div></div>;
 }
 /** Seção com título, contagem e ações à direita. */
 export function RhSec({ title, n, right, attn, children }: { title: string; n?: number; right?: ReactNode; attn?: boolean; children: ReactNode }) {

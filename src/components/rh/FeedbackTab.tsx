@@ -67,13 +67,12 @@ export function FeedbackTab() {
   const ago = (d: string) => { const m = Math.round((Date.now() - +new Date(d)) / 6e4); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : m < 10080 ? `há ${Math.round(m / 1440)} ${Math.round(m / 1440) === 1 ? 'dia' : 'dias'}` : fmtDH(d); };
   return (
     <div className="rh-area">
-      <RhHead title="Reconhecimento" desc="Elogie colegas publicamente no mural ou dê um feedback privado. A pessoa recebe um aviso.">
+      <RhHead title="Reconhecimento" lead={<nav className="dk-tb rh-sub" aria-label="Ver">
+        {([['wall', 'Mural de elogios'], ['received', 'Recebidos'], ['sent', 'Enviados']] as const).map(([k, l]) => <button key={k} type="button" aria-current={view === k ? 'true' : undefined} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}{counts[k] ? <span className="rh-cnt">{counts[k]}</span> : null}</button>)}
+      </nav>}>
         <button type="button" className="dk-btn" onClick={() => openForm('feedback')}><Lock size={15} />Dar feedback</button>
         <button type="button" className="dk-btn pri" onClick={() => openForm('elogio')}><Plus size={16} />Elogiar alguém</button>
       </RhHead>
-      <nav className="dk-tb rh-sub" aria-label="Ver">
-        {([['wall', 'Mural de elogios'], ['received', 'Recebidos'], ['sent', 'Enviados']] as const).map(([k, l]) => <button key={k} type="button" aria-current={view === k ? 'true' : undefined} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}{counts[k] ? <span className="rh-cnt">{counts[k]}</span> : null}</button>)}
-      </nav>
       <div className="rh-grid">
         <div className="rh-col">
           {rows === null ? <div className="rh-empty"><Loader2 className="h-5 w-5 animate-spin" /></div> : list.length ? (

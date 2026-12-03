@@ -1270,6 +1270,18 @@ body:has(.ewvon-profile-drawer) [data-state="open"].fixed.inset-0.z-50 {
 .ewvon-callcard-btn:hover { filter: brightness(.95); }
 .ewvon-callcard-redial { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; color: #10b981; background: rgba(16, 185, 129, .1); }
 .ewvon-callcard-redial:hover { background: rgba(16, 185, 129, .18); }
+/* Call info cards always readable (owner 03/12/2026): background and text come from the theme tokens and win over the
+   own-bubble colours (solid black/white or company colour), so a grey card never gets grey/black text again. */
+html body :is(.chat-bubble, .chat-bubble-incoming, .chat-bubble-outgoing):has(.ewvon-callcard):not(.ew *) { background: hsl(var(--muted-solid, var(--muted))) !important; color: hsl(var(--foreground)) !important; border-color: hsl(var(--border)) !important; }
+html body .ewvon-callcard:not(.ew *) { --cc-bg: transparent; color: hsl(var(--foreground)) !important; }
+html body .ewvon-callcard:not(.ew *) .ewvon-callcard-tx b, html body .ewvon-callcard:not(.ew *) .ewvon-callcard-tx small { color: hsl(var(--foreground)) !important; }
+html body .ewvon-callcard:not(.ew *) .ewvon-callcard-tx small { color: hsl(var(--muted-foreground)) !important; opacity: 1; }
+html body .ewvon-callcard.is-missed:not(.ew *) .ewvon-callcard-tx b { color: #dc2626 !important; }
+html.dark body .ewvon-callcard.is-missed:not(.ew *) .ewvon-callcard-tx b { color: #f87171 !important; }
+html body .ewvon-callcard:not(.ew *) .ewvon-callcard-ic { background: hsl(var(--foreground) / .1); color: hsl(var(--foreground)); }
+html body .ewvon-callcard:not(.ew *) .ewvon-callcard-btn { background: hsl(var(--foreground) / .12); color: hsl(var(--foreground)) !important; }
+html body .ewvon-callcard.is-live:not(.ew *) .ewvon-callcard-ic, html body .ewvon-callcard.is-live:not(.ew *) .ewvon-callcard-btn { background: #10b981; color: #fff !important; }
+html body .ewvon-callcard.is-missed:not(.ew *) .ewvon-callcard-ic { background: rgba(220, 38, 38, .14); color: #dc2626; }
 
 /* Super admin: "excluir dados da empresa?" message card (Comunicados) */
 .ewvon-delcard { display: flex; flex-direction: column; gap: 8px; min-width: 240px; max-width: 320px; padding: 12px; border-radius: 12px; background: #e4e6ea; color: #1f2329; font-size: 13px; line-height: 1.4; }

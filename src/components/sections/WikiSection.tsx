@@ -124,10 +124,11 @@ function WikiInner() {
   const crumbs = (() => { const out: P[] = []; let cur = page; while (cur?.parent_id) { const par = (pages || []).find((x) => x.id === cur!.parent_id); if (!par) break; out.unshift(par); cur = par; } return out; })();
 
   return (
-    <div className="dk-pg">
-      <div className="grid min-h-[calc(100vh-180px)] grid-cols-1 gap-0 md:grid-cols-[300px_1fr]">
-        <aside className="dk-panel flex flex-col border-r border-border">
+    <div className="dk-pg rh-pg">
+      <div className="rh-shell rh-shell-wide">
+        <aside className="rh-side !p-0" aria-label="Páginas da base">
           <div className="flex flex-col gap-2 border-b border-border p-3">
+            <div className="rh-side-h !px-1 !pb-0">Base de conhecimento</div>
             <label className="flex h-10 items-center gap-2 rounded-[10px] border border-border bg-background px-3"><Search className="h-4 w-4 text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar na base" aria-label="Buscar na base" className="min-w-0 flex-1 bg-transparent text-sm outline-none" /></label>
             <Button size="sm" onClick={() => void create(null, null)}><FilePlus2 className="mr-1.5 h-4 w-4" />Nova página</Button>
           </div>
@@ -143,7 +144,7 @@ function WikiInner() {
               ))}
           </div>
         </aside>
-        <main className="dk-panel flex min-w-0 flex-col">
+        <main className="rh-body flex min-w-0 flex-col">
           {!page || !draft ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-10 text-center">
               <b className="text-lg">Base de conhecimento</b>
