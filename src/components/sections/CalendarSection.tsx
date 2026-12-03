@@ -919,15 +919,25 @@ export function CalendarSection() {
         <TabsContent value="month" className="flex-1 overflow-hidden mt-0 p-4">
           <div className={cn('h-full', isMobile ? 'overflow-y-auto space-y-3' : 'flex gap-4')}>
             <div className={cn(isMobile ? 'w-full' : 'flex-1 flex flex-col')}>
-              <div className="flex items-center justify-between mb-2">
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigateMonth(-1)}><ChevronLeft className="h-4 w-4" /></Button>
-                <button onClick={goToToday} className="text-sm font-semibold text-foreground hover:text-primary transition-colors cursor-pointer capitalize">
-                  {format(currentMonth, 'MMMM yyyy', { locale: ptBR })}
-                </button>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigateMonth(1)}><ChevronRight className="h-4 w-4" /></Button>
-              </div>
+              {isMobile ? (
+                <div className="flex items-center justify-between mb-2">
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigateMonth(-1)}><ChevronLeft className="h-4 w-4" /></Button>
+                  <button onClick={goToToday} className="text-sm font-semibold text-foreground hover:text-primary transition-colors cursor-pointer capitalize">
+                    {format(currentMonth, 'MMMM yyyy', { locale: ptBR })}
+                  </button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigateMonth(1)}><ChevronRight className="h-4 w-4" /></Button>
+                </div>
+              ) : (
+                <div className="cm-nav">
+                  <span className="cm-title">{format(currentMonth, 'MMMM yyyy', { locale: ptBR })}</span>
+                  <span className="cm-navbtns">
+                    <button type="button" className="cm-rb" aria-label="Mês anterior" onClick={() => navigateMonth(-1)}><ChevronLeft className="h-4 w-4" /></button>
+                    <button type="button" className="cm-rb" aria-label="Próximo mês" onClick={() => navigateMonth(1)}><ChevronRight className="h-4 w-4" /></button>
+                  </span>
+                </div>
+              )}
               {!isMobile ? (
-                <>
+                <div className="cm-wrap">
                   <div className="cm-dows">{['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => <span key={d}>{d}</span>)}</div>
                   <div className="cm-grid" style={{ gridTemplateRows: `repeat(${Math.ceil(monthDays.length / 7)}, minmax(0, 1fr))` }}>
                     {monthDays.map((day) => {
@@ -945,25 +955,23 @@ export function CalendarSection() {
                       const isCurrentMonth = isSameMonth(day, currentMonth);
                       return (
                         <button key={day.toISOString()} type="button" onClick={() => setSelectedDate(day)} aria-pressed={isSameDay(day, selectedDate)}
-                          className={cn('cm-day', !isCurrentMonth && 'out', isToday(day) && 'today', isSameDay(day, selectedDate) && 'sel')}>
-                          <span className="cm-top"><span className="cm-num">{format(day, 'd')}</span>{items.length ? <span className="cm-count">{items.length} {items.length === 1 ? 'item' : 'itens'}</span> : null}</span>
-                          {items.slice(0, 2).map((it) => <span key={it.k} className="cm-ev" style={{ background: it.c }}>{it.time ? <b>{it.time}</b> : null}<span>{it.t}</span></span>)}
-                          {items.length > 2 || people.length ? (
-                            <span className="cm-foot">
-                              {items.length > 2 ? <span className="cm-more">+{items.length - 2} mais</span> : <span />}
-                              {people.length ? (
-                                <span className="cm-stack">
-                                  {people.slice(0, 3).map((pp) => <span key={pp.id} className="cm-av" title={pp.name}>{pp.avatar ? <img src={pp.avatar} alt="" loading="lazy" /> : pp.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>)}
-                                  {people.length > 3 ? <span className="cm-stack-n">+{people.length - 3}</span> : null}
-                                </span>
-                              ) : null}
-                            </span>
-                          ) : null}
+                          className={cn('cm-day', !isCurrentMonth && 'out', items.length > 0 && 'has', isToday(day) && 'today', isSameDay(day, selectedDate) && 'sel')}>
+                          <span className="cm-top">
+                            <span className="cm-num">{format(day, 'd')}</span>
+                            {people.length ? (
+                              <span className="cm-stack">
+                                {people.slice(0, 3).map((pp) => <span key={pp.id} className="cm-av" title={pp.name}>{pp.avatar ? <img src={pp.avatar} alt="" loading="lazy" /> : pp.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>)}
+                                {people.length > 3 ? <span className="cm-stack-n">+{people.length - 3}</span> : null}
+                              </span>
+                            ) : null}
+                          </span>
+                          {items.slice(0, 2).map((it) => <span key={it.k} className="cm-ev"><i style={{ background: it.c }} />{it.time ? <b>{it.time}</b> : null}<span>{it.t}</span></span>)}
+                          {items.length > 2 ? <span className="cm-more">+{items.length - 2} mais</span> : null}
                         </button>
                       );
                     })}
                   </div>
-                </>
+                </div>
               ) : (<>
               <div className="grid grid-cols-7 gap-px mb-px">
                 {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map(d => (

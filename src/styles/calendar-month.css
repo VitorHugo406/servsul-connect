@@ -1,29 +1,46 @@
-/* Calendário (PC) — month grid with the same look as the mural's Calendário: each day is a soft rounded tile with
-   solid bars (event colour / task priority), an item count and the stacked photos of who is involved that day. */
-.cm-dows { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 0 0 6px; }
-.cm-dows span { padding: 0 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: hsl(var(--muted-foreground)); }
-.cm-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.ewvon-calendar-shell .cm-day { position: relative; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px 8px 9px; text-align: left;
-  border-radius: 14px !important; background: hsl(var(--muted) / .5); color: hsl(var(--foreground)); box-shadow: none; transition: background-color .15s ease, box-shadow .15s ease; }
-.ewvon-calendar-shell .cm-day:hover { background: hsl(var(--muted) / .85); }
-.ewvon-calendar-shell .cm-day.out { background: hsl(var(--muted) / .22); }
-.cm-day.out .cm-num { opacity: .5; }
-.ewvon-calendar-shell .cm-day.today { box-shadow: inset 0 0 0 1.5px hsl(var(--primary)); }
-.ewvon-calendar-shell .cm-day.sel { box-shadow: inset 0 0 0 2px hsl(var(--foreground) / .7); }
-.ewvon-calendar-shell .cm-day.today.sel { box-shadow: inset 0 0 0 2px hsl(var(--primary)); }
-.cm-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.cm-num { min-width: 24px; height: 24px; padding: 0 5px; display: grid; place-items: center; border-radius: 8px; font-size: 12px; font-weight: 600; color: hsl(var(--muted-foreground)); }
-.cm-day.today .cm-num { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); font-weight: 700; }
-.cm-count { font-size: 10.5px; font-weight: 600; color: hsl(var(--muted-foreground)); padding: 1px 6px; border-radius: 6px; background: hsl(var(--background) / .7); white-space: nowrap; }
-.cm-ev { display: flex; align-items: center; gap: 5px; height: 22px; padding: 0 7px; border-radius: 7px; color: #fff; font-size: 11.5px; font-weight: 600; min-width: 0; flex: none; box-shadow: 0 1px 2px rgb(0 0 0 / .16); }
-.cm-ev b { font-weight: 700; opacity: .85; font-variant-numeric: tabular-nums; }
+/* Calendário (PC) — month grid modelled on the owner's reference video (03/12/2026): tight 7px gaps, rounded 16px day
+   tiles with a hairline border; empty days are faint, days with items a little lighter; number top-left, the photos of
+   who is involved top-right; items are compact dark pills (colour dot + bold time + title); "+N mais" in plain text;
+   today = cream tile with the number in a circle. */
+.cm-dows { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; padding: 0 0 6px; }
+.cm-dows span { padding: 0 10px; font-size: 11.5px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.cm-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px; }
+.ewvon-calendar-shell .cm-day { position: relative; min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 8px 8px 8px 10px; text-align: left;
+  border-radius: 16px !important; border: 1px solid hsl(var(--border) / .75); background: hsl(var(--muted) / .32); color: hsl(var(--foreground)); box-shadow: none;
+  transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.ewvon-calendar-shell .cm-day.has { background: hsl(var(--muted) / .85); border-color: hsl(var(--border)); }
+.ewvon-calendar-shell .cm-day:hover { background: hsl(var(--muted)); }
+.ewvon-calendar-shell .cm-day.out { background: hsl(var(--muted) / .12); border-color: hsl(var(--border) / .45); }
+.cm-day.out .cm-num { opacity: .45; }
+.ewvon-calendar-shell .cm-day.sel { box-shadow: 0 0 0 2px hsl(var(--foreground) / .55); }
+.ewvon-calendar-shell .cm-day.today { background: #f5ecd8; border-color: #e9dcbc; color: #2a2418; }
+.ewvon-calendar-shell .cm-day.today.sel { box-shadow: 0 0 0 2px #cdb98a; }
+.cm-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 20px; }
+.cm-num { font-size: 12px; font-weight: 700; line-height: 1; color: hsl(var(--foreground) / .85); font-variant-numeric: tabular-nums; }
+.cm-day.today .cm-num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid currentColor; color: #2a2418; }
+.cm-ev { display: flex; align-items: center; gap: 5px; height: 21px; padding: 0 7px; border-radius: 7px; min-width: 0; flex: none;
+  background: hsl(var(--card) / .9); color: hsl(var(--foreground)); font-size: 11px; font-weight: 500; border: 1px solid hsl(var(--border) / .6); }
+html.dark .cm-ev { background: rgb(0 0 0 / .32); border-color: rgb(255 255 255 / .06); }
+.cm-ev i { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+.cm-ev b { font-weight: 700; font-variant-numeric: tabular-nums; }
 .cm-ev span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cm-more { font-size: 11px; font-weight: 600; color: hsl(var(--muted-foreground)); padding: 0 2px; }
-.cm-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 22px; }
-.cm-foot .cm-more { margin: 0; }
+.cm-day.today .cm-ev { background: rgb(255 255 255 / .55); border-color: rgb(0 0 0 / .06); color: #5b5140; }
+.cm-more { font-size: 10.5px; font-weight: 500; color: hsl(var(--muted-foreground)); padding: 0 2px; }
+.cm-day.today .cm-more { color: #8a7b5c; }
 .cm-stack { display: flex; align-items: center; }
-.cm-av { width: 24px; height: 24px; margin-left: -7px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; flex: none; font-size: 9.5px; font-weight: 700;
-  background: hsl(var(--muted)); color: hsl(var(--foreground)); box-shadow: 0 0 0 2px hsl(var(--card)); }
+.cm-av { width: 20px; height: 20px; margin-left: -6px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; flex: none; font-size: 8px; font-weight: 700;
+  background: #e9d9a8; color: #3a3220; box-shadow: 0 0 0 1.5px hsl(var(--muted)); }
 .cm-av:first-child { margin-left: 0; }
 .cm-av img { width: 100%; height: 100%; object-fit: cover; }
-.cm-stack-n { margin-left: 5px; font-size: 11px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.cm-stack-n { margin-left: 4px; font-size: 10.5px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+/* tiles keep the reference proportion (wider than tall, ~1.5:1) instead of stretching to the panel height */
+.cm-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; container-type: inline-size; overflow: auto; }
+.cm-wrap .cm-grid { flex: none; grid-template-rows: none !important; grid-auto-rows: max(84px, calc((100cqw - 42px) / 7 / 1.5)); align-content: start; }
+/* month toolbar like the reference: title left, round arrows + "Hoje" pill right */
+.cm-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
+.cm-title { font-size: 16px; font-weight: 700; letter-spacing: -.01em; text-transform: capitalize; color: hsl(var(--foreground)); }
+.cm-navbtns { display: flex; align-items: center; gap: 6px; }
+.ewvon-calendar-shell .cm-rb, .ewvon-calendar-shell .cm-pill { height: 32px; display: inline-grid; place-items: center; border-radius: 999px !important; border: 1px solid hsl(var(--border)); background: hsl(var(--muted) / .5); color: hsl(var(--foreground)); font-size: 12px; font-weight: 600; transition: background-color .15s; }
+.ewvon-calendar-shell .cm-rb { width: 32px; }
+.ewvon-calendar-shell .cm-pill { padding: 0 14px; }
+.ewvon-calendar-shell :is(.cm-rb, .cm-pill):hover { background: hsl(var(--muted)); }
