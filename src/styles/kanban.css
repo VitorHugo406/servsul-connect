@@ -354,8 +354,18 @@ body:has(.kbl-dlg) .ui-side-overlay { background: transparent !important; -webki
   [data-ui="dialog"][data-side].tdx.tdx-sp {
     width: min(580px, calc(100vw - 24px)) !important; height: auto !important; max-height: none !important;
     border-radius: 22px !important; overflow: hidden !important;
-    transition: width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* buttons.css forces transform:none !important on side dialogs (it beats keyframes), so the slide runs through a typed custom property */
+    transform: translateX(var(--tdx-x)) !important;
+    animation: tdx-in 0.46s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+    transition: width 0.46s cubic-bezier(0.32, 0.72, 0, 1);
   }
+  [data-ui="dialog"][data-side].tdx.tdx-sp[data-state="closed"] { animation: tdx-out 0.22s cubic-bezier(0.4, 0, 1, 1) both !important; }
+  /* the content column keeps the compact width, so expanding never reflows it: the panel grows to the left and the comments slide in */
+  .tdx.tdx-sp .tdx-mcol { flex: 0 0 auto !important; width: calc(min(580px, 100vw - 24px) - 2px); }
+  .tdx.tdx-sp .tdx-side { opacity: 0; transition: opacity 0.3s ease; }
+  .tdx.tdx-sp.tdx-wide .tdx-side { opacity: 1; transition: opacity 0.36s ease 0.1s; }
+  .tdx.tdx-sp .tdx-chead { flex-wrap: wrap; align-content: center; row-gap: 4px; min-height: 82px; padding-right: 52px !important; }
+  .tdx.tdx-sp .tdx-chead > div:first-child { flex-basis: 100%; }
   [data-ui="dialog"][data-side].tdx.tdx-sp.tdx-wide { width: min(960px, calc(100vw - 24px)) !important; }
   .tdx.tdx-sp .tdx-head { padding-right: 176px !important; }
   /* expand/collapse comments: icon only, right under the close button */
@@ -363,16 +373,21 @@ body:has(.kbl-dlg) .ui-side-overlay { background: transparent !important; -webki
     position: absolute; z-index: 5; top: 42px; right: 10px;
     display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0;
     border-radius: 8px !important; color: hsl(var(--foreground)); background: transparent; opacity: .75;
-    transition: background-color 0.12s ease, opacity 0.12s ease;
+    transition: background-color 0.12s ease, opacity 0.12s ease, top 0.46s cubic-bezier(0.32, 0.72, 0, 1), right 0.46s cubic-bezier(0.32, 0.72, 0, 1), color 0.3s ease;
   }
+  .tdx-sp .tdx-xbtn svg { transition: transform 0.46s cubic-bezier(0.32, 0.72, 0, 1); }
   .tdx-sp .tdx-xbtn:hover { opacity: 1; background: hsl(var(--muted)); }
   .tdx-sp .tdx-xbtn b { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; font-size: 9.5px; line-height: 15px; text-align: center; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
-  .tdx-sp.tdx-wide .tdx-xbtn { display: none; }
-  .tdx-sp .tdx-xin { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: auto; margin-right: 4px; border-radius: 8px !important; opacity: .75; }
-  .tdx-sp .tdx-xin:hover { opacity: 1; background: hsl(var(--muted)); }
   .tdx-glass.tdx-sp:not(.tdx-wide) .tdx-xbtn { top: 54px; right: 22px; color: #fff; }
   .tdx-glass.tdx-sp:not(.tdx-wide) .tdx-xbtn:hover { background: rgb(0 0 0 / 0.3); }
   .tdx-glass.tdx-sp:not(.tdx-wide) > button.absolute { top: 28px; right: 28px; color: #fff; opacity: 0.85; }
+  .tdx-glass.tdx-sp > button.absolute { transition: top 0.46s cubic-bezier(0.32, 0.72, 0, 1), right 0.46s cubic-bezier(0.32, 0.72, 0, 1), color 0.3s ease; }
+}
+@property --tdx-x { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes tdx-in { from { --tdx-x: 64px; opacity: 0; } 40% { opacity: 1; } to { --tdx-x: 0px; opacity: 1; } }
+@keyframes tdx-out { from { --tdx-x: 0px; opacity: 1; } to { --tdx-x: 40px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-ui="dialog"][data-side].tdx.tdx-sp, [data-ui="dialog"][data-side].tdx.tdx-sp[data-state="closed"] { animation-duration: 1ms !important; transition: none; }
 }
 
 /* ===== Other mural views (Lista, Calendário, Linha do tempo, Carga, Relatórios): glass modules with the same look as the columns ===== */
@@ -436,8 +451,11 @@ body:has(.kbl-dlg) .ui-side-overlay { background: transparent !important; -webki
 }
 
 .kb-alt .bvx-stack .bvx-av { box-shadow: 0 0 0 2px color-mix(in srgb, var(--kb-colbg) 90%, #000); }
-.kb-alt .bvx-day.out { background: rgb(0 0 0 / 0.12); }
-.kb-tone-light.kb-alt .bvx-day.out { background: rgb(0 0 0 / 0.03); }
-.kb-alt .bvx-day { border-color: rgb(255 255 255 / 0.07); }
-.kb-tone-light.kb-alt .bvx-day { border-color: hsl(var(--border)); }
+.kb-alt .bvx-day, .kb-alt .cal-tile { background: rgb(255 255 255 / 0.05); }
+.kb-alt .bvx-day:hover { background: rgb(255 255 255 / 0.085); }
+.kb-alt .bvx-day.out { background: rgb(255 255 255 / 0.02); }
+.kb-tone-light.kb-alt .bvx-day { background: rgb(0 0 0 / 0.035); }
+.kb-tone-light.kb-alt .bvx-day:hover { background: rgb(0 0 0 / 0.06); }
+.kb-tone-light.kb-alt .bvx-day.out { background: rgb(0 0 0 / 0.015); }
+.kb-alt .bvx-dow { background: transparent; }
 .kb-tone-dark.kb-alt .in-k b.g { color: #4ade80; } .kb-tone-dark.kb-alt .in-k b.r { color: #f87171; }

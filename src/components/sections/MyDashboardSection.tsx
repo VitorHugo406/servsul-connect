@@ -1,49 +1,19 @@
-import { PageHeader } from '@/components/common/PageHeader';
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  BarChart,
-  Bar,
-  LineChart,
-  Line,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-} from 'recharts';
-import {
-  Plus,
-  X,
-  GripVertical,
-  BarChart2,
-  MessageSquare,
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  Star,
-  TrendingUp,
-  LayoutDashboard,
-} from 'lucide-react';
+import { Plus, GripVertical, BarChart2, MessageSquare, CheckCircle2, Clock, AlertTriangle, Star, TrendingUp, LayoutDashboard, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ChartSkeleton } from '@/components/ui/skeletons';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { TrendChart, ColumnChart, DonutChart, BarRows, TrendLegend, type Series, type Slice } from '@/components/charts/ProCharts';
 import { cn } from '@/lib/utils';
-import { addDays, eachDayOfInterval, format, subDays, subMonths } from 'date-fns';
+import { addDays, addMonths, eachDayOfInterval, format, startOfDay, startOfMonth, startOfWeek, subDays, subMonths } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import '@/styles/my-panel.css';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -72,7 +42,11 @@ interface Widget {
   dateRange: string; // e.g. "7d" | "30d" | "90d" | "6m" | "12m"
   chartVariant?: ChartVariant; // only for chart widgets
   comparePrev?: boolean; // compare with previous period
+  series?: string[]; // line/columns: [main, compared] series keys
+  groupBy?: GroupBy; // distribution grouping
 }
+
+type GroupBy = 'status' | 'priority' | 'board' | 'situation';
 
 interface WidgetDef {
   type: WidgetType;
@@ -170,12 +144,50 @@ const WIDGET_DEFS: WidgetDef[] = [
 ];
 
 const DATE_RANGES = [
-  { value: '7d', label: 'Últimos 7 dias' },
-  { value: '30d', label: 'Últimos 30 dias' },
-  { value: '90d', label: 'Últimos 90 dias' },
-  { value: '6m', label: 'Últimos 6 meses' },
-  { value: '12m', label: 'Últimos 12 meses' },
+  { value: '7d', label: 'Últimos 7 dias', short: '7 dias' },
+  { value: '30d', label: 'Últimos 30 dias', short: '30 dias' },
+  { value: '90d', label: 'Últimos 90 dias', short: '90 dias' },
+  { value: '6m', label: 'Últimos 6 meses', short: '6 meses' },
+  { value: '12m', label: 'Últimos 12 meses', short: '12 meses' },
 ];
+const STAT_TYPES: WidgetType[] = ['pending_tasks', 'completed_tasks', 'late_tasks', 'monthly_score', 'messages_sent', 'completion_rate', 'avg_completion_time'];
+const TIMELINE_SERIES = [['done', 'Concluídas'], ['created', 'Criadas'], ['late', 'Concluídas com atraso'], ['prev', 'Concluídas no período anterior'], ['messages', 'Mensagens enviadas']] as const;
+const SCORE_SERIES = [['score', 'Score'], ['completed', 'Concluídas'], ['onTime', 'No prazo'], ['late', 'Com atraso']] as const;
+const GROUPS = [['status', 'Coluna'], ['priority', 'Prioridade'], ['situation', 'Situação'], ['board', 'Mural']] as const;
+const VARIANT_LABEL: Record<ChartVariant, string> = { line: 'Linha', area: 'Área', bar: 'Barras', donut: 'Rosca', pie: 'Rosca' };
+const STATUS_LABELS: Record<string, string> = { todo: 'A fazer', in_progress: 'Em progresso', done: 'Concluído', review: 'Em revisão', blocked: 'Bloqueado' };
+const PRIORITY_LABELS: Record<string, string> = { urgent: 'Urgente', high: 'Alta', medium: 'Média', low: 'Baixa' };
+const PRIORITY_META: Record<string, { color: string; order: number }> = { Urgente: { color: '#e5484d', order: 0 }, Alta: { color: '#f76b15', order: 1 }, Média: { color: '#3e63dd', order: 2 }, Baixa: { color: '#8b8d98', order: 3 }, 'Sem prioridade': { color: '#c4c6cc', order: 4 } };
+const SITUATION_META: Record<string, { color: string; order: number }> = { 'Em aberto': { color: '#3b82f6', order: 0 }, Atrasadas: { color: '#ef4444', order: 1 }, 'Concluídas no prazo': { color: '#22c55e', order: 2 }, 'Concluídas com atraso': { color: '#f59e0b', order: 3 } };
+const PALETTE = ['#3b82f6', '#f59e0b', '#22c55e', '#8b5cf6', '#ef4444', '#14b8a6', '#ec4899', '#64748b'];
+function statusColorFor(name: string, index: number) {
+  const n = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/conclu|feito|finaliz|done|entreg|complet/.test(n)) return '#22c55e';
+  if (/andamento|fazendo|progress|execu|doing/.test(n)) return '#3b82f6';
+  if (/atras|bloque|impedi|late|blocked/.test(n)) return '#ef4444';
+  if (/revis|valid|aprova|review|teste/.test(n)) return '#8b5cf6';
+  if (/fazer|pendente|backlog|todo|novo|aberto|aguard/.test(n)) return '#f59e0b';
+  return PALETTE[index % PALETTE.length];
+}
+function defaultGroup(t: WidgetType): GroupBy { return t === 'tasks_by_priority' ? 'priority' : 'status'; }
+function makeBuckets(range: string, from: Date, to: Date) {
+  const out: { label: string; start: number; end: number }[] = [];
+  if (range === '7d' || range === '30d') {
+    for (const d of eachDayOfInterval({ start: from, end: to })) { const s = startOfDay(d); out.push({ label: format(s, 'dd/MM'), start: +s, end: +addDays(s, 1) }); }
+  } else if (range === '90d') {
+    for (let s = startOfWeek(from, { weekStartsOn: 1 }); +s <= +to; s = addDays(s, 7)) out.push({ label: format(s, 'dd/MM'), start: +s, end: +addDays(s, 7) });
+  } else {
+    for (let s = startOfMonth(from); +s <= +to; s = addMonths(s, 1)) out.push({ label: format(s, 'MMM/yy', { locale: ptBR }), start: +s, end: +addMonths(s, 1) });
+  }
+  return out;
+}
+async function fetchMessageTimes(profileId: string, fromIso: string, toIso: string) {
+  const [a, b] = await Promise.all([
+    supabase.from('messages').select('created_at').eq('author_id', profileId).gte('created_at', fromIso).lte('created_at', toIso).limit(5000),
+    supabase.from('direct_messages').select('created_at').eq('sender_id', profileId).gte('created_at', fromIso).lte('created_at', toIso).limit(5000),
+  ]);
+  return [...(a.data || []), ...(b.data || [])].map((r: any) => +new Date(r.created_at));
+}
 
 const SIZE_LABELS: Record<WidgetSize, string> = { sm: 'Pequeno', md: 'Médio', lg: 'Grande' };
 
@@ -216,34 +228,38 @@ const STORAGE_KEY = 'meu_painel_widgets';
 
 function getAllowedChartVariants(type: WidgetType): ChartVariant[] {
   if (type === 'tasks_by_status' || type === 'tasks_pie' || type === 'tasks_by_priority') return ['bar', 'pie', 'donut'];
-  if (type === 'tasks_timeline') return ['line', 'bar', 'area'];
-  if (type === 'score_comparison') return ['bar', 'line', 'area'];
+  if (type === 'tasks_timeline') return ['line', 'bar'];
+  if (type === 'score_comparison') return ['line', 'bar'];
   return ['bar'];
 }
 
 function getDefaultChartVariant(type: WidgetType): ChartVariant | undefined {
   if (type === 'tasks_by_status') return 'bar';
-  if (type === 'tasks_pie') return 'pie';
+  if (type === 'tasks_pie') return 'donut';
   if (type === 'tasks_by_priority') return 'donut';
   if (type === 'tasks_timeline') return 'line';
-  if (type === 'score_comparison') return 'bar';
+  if (type === 'score_comparison') return 'line';
   return undefined;
 }
 
 function widgetSupportsCompare(type: WidgetType) {
-  return ['pending_tasks', 'completed_tasks', 'late_tasks', 'messages_sent', 'tasks_by_status', 'tasks_timeline', 'tasks_pie', 'tasks_by_priority', 'completion_rate', 'avg_completion_time'].includes(type);
+  return ['pending_tasks', 'completed_tasks', 'late_tasks', 'messages_sent', 'tasks_by_status', 'tasks_pie', 'tasks_by_priority', 'completion_rate', 'avg_completion_time'].includes(type);
 }
 
 function normalizeWidget(w: Widget): Widget {
   const allowed = getAllowedChartVariants(w.type);
   const defaultVariant = getDefaultChartVariant(w.type);
   const currentVariant = w.chartVariant;
-  const chartVariant = currentVariant && allowed.includes(currentVariant) ? currentVariant : defaultVariant;
+  const v0 = currentVariant === 'pie' ? 'donut' : currentVariant === 'area' ? 'line' : currentVariant;
+  const chartVariant = v0 && allowed.includes(v0) ? v0 : defaultVariant;
+  // old saved timelines with "compare" become the line "Concluídas × período anterior"
+  const series = w.series?.length ? w.series : w.type === 'tasks_timeline' && w.comparePrev ? ['done', 'prev'] : undefined;
 
   return {
     ...w,
     chartVariant,
-    comparePrev: Boolean(w.comparePrev),
+    series,
+    comparePrev: w.type === 'tasks_timeline' || w.type === 'score_comparison' ? false : Boolean(w.comparePrev),
   };
 }
 
@@ -315,7 +331,7 @@ function useWidgetData(widget: Widget, profileId: string | undefined) {
       const prevToIso = prev?.to.toISOString();
 
       try {
-        const needsTaskData = ['pending_tasks', 'completed_tasks', 'late_tasks', 'tasks_by_status', 'tasks_timeline', 'tasks_pie'].includes(widget.type);
+        const needsTaskData = ['pending_tasks', 'completed_tasks', 'late_tasks', 'tasks_by_status', 'tasks_timeline', 'tasks_pie', 'tasks_by_priority', 'completion_rate', 'avg_completion_time'].includes(widget.type);
         const extraTaskIds = needsTaskData ? await fetchExtraAssignedTaskIds(profileId) : [];
 
         // ── Stat widgets ──────────────────────────────────────────────────────
@@ -458,181 +474,101 @@ function useWidgetData(widget: Widget, profileId: string | undefined) {
         }
 
         // ── Chart widgets ─────────────────────────────────────────────────────
-        else if (widget.type === 'tasks_by_status' || widget.type === 'tasks_pie') {
-          const fetchTasksForRange = async (rangeFromIso: string, rangeToIso: string) => {
+        else if (widget.type === 'tasks_by_status' || widget.type === 'tasks_pie' || widget.type === 'tasks_by_priority') {
+          const groupBy = widget.groupBy || defaultGroup(widget.type);
+          const fetchRange = async (a: string, b: string) => {
             const { data: tasks } = await supabase
               .from('tasks')
-              .select('status, board_id, completed_at')
+              .select('status, priority, board_id, completed_at, completed_late, due_date, is_template')
               .or(buildAssignedTasksOr(profileId, extraTaskIds))
-              .gte('created_at', rangeFromIso)
-              .lte('created_at', rangeToIso);
-
-            return tasks || [];
+              .gte('created_at', a)
+              .lte('created_at', b)
+              .limit(5000);
+            return ((tasks || []) as any[]).filter((t) => !t.is_template);
           };
-
-          const [currTasks, prevTasks] = await Promise.all([
-            fetchTasksForRange(fromIso, toIso),
-            widget.comparePrev && prevFromIso && prevToIso ? fetchTasksForRange(prevFromIso, prevToIso) : Promise.resolve([] as any[]),
+          const [curr, prevT] = await Promise.all([
+            fetchRange(fromIso, toIso),
+            widget.comparePrev && prevFromIso && prevToIso ? fetchRange(prevFromIso, prevToIso) : Promise.resolve([] as any[]),
           ]);
-
-          const allColumnIds = Array.from(
-            new Set(
-              [...currTasks, ...prevTasks]
-                .map((t) => t.status)
-                .filter((s) => typeof s === 'string' && UUID_RE.test(s)) as string[],
-            ),
-          );
-
-          const { data: columns } = allColumnIds.length
-            ? await supabase.from('task_board_columns').select('id, title').in('id', allColumnIds)
-            : { data: [] as any[] };
-
-          const colTitleById = new Map<string, string>((columns || []).map((c) => [c.id, c.title]));
-
-          const statusLabels: Record<string, string> = {
-            todo: 'A fazer',
-            in_progress: 'Em progresso',
-            done: 'Concluído',
-            review: 'Em revisão',
-            blocked: 'Bloqueado',
-          };
-
-          const labelForStatus = (status: string) => colTitleById.get(status) || statusLabels[status] || status;
-
-          const countByLabel = (tasks: any[]) => {
-            const map: Record<string, number> = {};
-            for (const t of tasks) {
-              const raw = String(t.status || '');
-              const label = labelForStatus(raw);
-              map[label] = (map[label] || 0) + 1;
-            }
-            return map;
-          };
-
-          const currMap = countByLabel(currTasks);
-
-          if (widget.comparePrev) {
-            const prevMap = countByLabel(prevTasks);
-            const keys = Array.from(new Set([...Object.keys(currMap), ...Object.keys(prevMap)])).sort();
-            if (!cancelled) setData(keys.map((name) => ({ name, atual: currMap[name] ?? 0, anterior: prevMap[name] ?? 0 })));
+          const all = [...curr, ...prevT];
+          const colorOf = new Map<string, string>();
+          const orderOf = new Map<string, number>();
+          let keyOf: (t: any) => string;
+          if (groupBy === 'status') {
+            const ids = Array.from(new Set(all.map((t) => t.status).filter((s) => typeof s === 'string' && UUID_RE.test(s)))) as string[];
+            const { data: cols } = ids.length ? await supabase.from('task_board_columns').select('id, title, color').in('id', ids) : { data: [] as any[] };
+            const byId = new Map<string, any>((cols || []).map((c: any) => [c.id, c]));
+            for (const c of cols || []) if ((c as any).color && /^#/.test((c as any).color) && !colorOf.has((c as any).title)) colorOf.set((c as any).title, (c as any).color);
+            keyOf = (t) => byId.get(t.status)?.title || STATUS_LABELS[t.status] || 'Sem coluna';
+          } else if (groupBy === 'priority') {
+            keyOf = (t) => PRIORITY_LABELS[t.priority] || 'Sem prioridade';
+            Object.entries(PRIORITY_META).forEach(([name, m]) => { colorOf.set(name, m.color); orderOf.set(name, m.order); });
+          } else if (groupBy === 'board') {
+            const ids = Array.from(new Set(all.map((t) => t.board_id).filter(Boolean))) as string[];
+            const { data: boards } = ids.length ? await supabase.from('task_boards').select('id, name').in('id', ids) : { data: [] as any[] };
+            const nm = new Map<string, string>((boards || []).map((b: any) => [b.id, b.name]));
+            keyOf = (t) => nm.get(t.board_id) || 'Mural';
           } else {
-            const keys = Object.keys(currMap).sort();
-            if (!cancelled) setData(keys.map((name) => ({ name, value: currMap[name] ?? 0 })));
+            const now = Date.now();
+            keyOf = (t) => (t.completed_at ? (t.completed_late ? 'Concluídas com atraso' : 'Concluídas no prazo') : t.due_date && +new Date(t.due_date) < now ? 'Atrasadas' : 'Em aberto');
+            Object.entries(SITUATION_META).forEach(([name, m]) => { colorOf.set(name, m.color); orderOf.set(name, m.order); });
           }
+          const tally = (rows: any[]) => { const m = new Map<string, number>(); for (const t of rows) { const k = keyOf(t); m.set(k, (m.get(k) || 0) + 1); } return m; };
+          const cm = tally(curr), pm = tally(prevT);
+          const names = Array.from(new Set([...cm.keys(), ...(widget.comparePrev ? pm.keys() : [])]));
+          names.sort((a, b) => (orderOf.has(a) || orderOf.has(b) ? (orderOf.get(a) ?? 99) - (orderOf.get(b) ?? 99) : (cm.get(b) || 0) - (cm.get(a) || 0)));
+          const items = names.map((name, i) => ({ name, value: cm.get(name) || 0, prev: widget.comparePrev ? pm.get(name) || 0 : undefined, color: colorOf.get(name) || (groupBy === 'status' ? statusColorFor(name, i) : PALETTE[i % PALETTE.length]) }));
+          if (!cancelled) setData({ items });
         }
 
         else if (widget.type === 'tasks_timeline') {
-          const fetchCompletedForRange = async (rangeFromIso: string, rangeToIso: string) => {
-            const { data: tasks } = await supabase
-              .from('tasks')
-              .select('completed_at, status')
-              .or(buildAssignedTasksOr(profileId, extraTaskIds))
-              .gte('completed_at', rangeFromIso)
-              .lte('completed_at', rangeToIso)
-              .order('completed_at', { ascending: true });
-
-            return (tasks || []).filter((t) => isCompletedTask(t));
-          };
-
-          const [currTasks, prevTasks] = await Promise.all([
-            fetchCompletedForRange(fromIso, toIso),
-            widget.comparePrev && prevFromIso && prevToIso ? fetchCompletedForRange(prevFromIso, prevToIso) : Promise.resolve([] as any[]),
+          const series = widget.series?.length ? widget.series : ['done', 'created'];
+          const need = new Set(series);
+          const bks = makeBuckets(widget.dateRange, from, to);
+          const dur = to.getTime() - from.getTime();
+          const q = (col: 'created_at' | 'completed_at', a: string, b: string) => supabase
+            .from('tasks')
+            .select('created_at, completed_at, completed_late, is_template')
+            .or(buildAssignedTasksOr(profileId, extraTaskIds))
+            .gte(col, a)
+            .lte(col, b)
+            .limit(5000);
+          const none = Promise.resolve({ data: [] as any[] });
+          const [created, done, prevDone, msgs] = await Promise.all([
+            need.has('created') ? q('created_at', fromIso, toIso) : none,
+            need.has('done') || need.has('late') ? q('completed_at', fromIso, toIso) : none,
+            need.has('prev') ? q('completed_at', new Date(from.getTime() - dur).toISOString(), fromIso) : none,
+            need.has('messages') ? fetchMessageTimes(profileId, fromIso, toIso) : Promise.resolve([] as number[]),
           ]);
-
-          // Build aligned day buckets (same X labels, previous shifted onto current labels)
-          const days = eachDayOfInterval({ start: from, end: to });
-
-          const toKey = (d: Date) => format(d, 'dd/MM', { locale: ptBR });
-
-          const makeDailyMap = (tasks: any[]) => {
-            const map: Record<string, number> = {};
-            for (const t of tasks) {
-              if (!t.completed_at) continue;
-              const d = new Date(t.completed_at);
-              const k = toKey(d);
-              map[k] = (map[k] || 0) + 1;
-            }
-            return map;
+          const count = (times: number[], shift = 0) => bks.map((b) => times.filter((t) => t >= b.start - shift && t < b.end - shift).length);
+          const real = (r: any) => (((r as any).data || []) as any[]).filter((t) => !t.is_template);
+          const doneRows = real(done);
+          const values: Record<string, number[]> = {
+            created: count(real(created).map((t) => +new Date(t.created_at))),
+            done: count(doneRows.map((t) => +new Date(t.completed_at))),
+            late: count(doneRows.filter((t) => t.completed_late).map((t) => +new Date(t.completed_at))),
+            prev: count(real(prevDone).map((t) => +new Date(t.completed_at)), dur),
+            messages: count(msgs as number[]),
           };
-
-          const currMap = makeDailyMap(currTasks);
-
-          if (widget.comparePrev && prev) {
-            const prevMapRaw = makeDailyMap(prevTasks);
-
-            const rows = days.map((day, idx) => {
-              const label = toKey(day);
-              const prevDay = addDays(prev.from, idx);
-              const prevLabel = toKey(prevDay);
-              return {
-                date: label,
-                atual: currMap[label] ?? 0,
-                anterior: prevMapRaw[prevLabel] ?? 0,
-              };
-            });
-
-            if (!cancelled) setData(rows);
-          } else {
-            const grouped: Record<string, number> = {};
-            for (const day of days) grouped[toKey(day)] = currMap[toKey(day)] ?? 0;
-            if (!cancelled) setData(Object.entries(grouped).map(([date, concluídas]) => ({ date, concluídas })));
-          }
+          if (!cancelled) setData({ labels: bks.map((b) => b.label), series: series.map((k) => ({ key: k, name: TIMELINE_SERIES.find((s) => s[0] === k)?.[1] || k, values: values[k] || [] })) });
         }
 
         else if (widget.type === 'score_comparison') {
+          const nM = widget.dateRange === '12m' ? 12 : 6;
           const months: string[] = [];
-          for (let i = 5; i >= 0; i--) {
-            const d = subMonths(new Date(), i);
-            months.push(format(d, 'yyyy-MM'));
-          }
-
+          for (let i = nM - 1; i >= 0; i--) months.push(format(subMonths(new Date(), i), 'yyyy-MM'));
           const { data: scores } = await supabase
             .from('monthly_scores')
-            .select('score, year_month')
+            .select('score, completed_tasks, late_tasks, on_time_tasks, year_month')
             .eq('profile_id', profileId)
             .in('year_month', months);
-
-          const map: Record<string, number> = {};
-          for (const s of scores || []) map[s.year_month] = s.score;
-
-          if (!cancelled)
-            setData(
-              months.map((m) => ({
-                mês: format(new Date(`${m}-01`), 'MMM/yy', { locale: ptBR }),
-                score: map[m] ?? 0,
-              })),
-            );
-        }
-
-        else if (widget.type === 'tasks_by_priority') {
-          const priorityLabels: Record<string, string> = { low: 'Baixa', medium: 'Média', high: 'Alta', urgent: 'Urgente' };
-          const fetchByPriority = async (rangeFrom: string, rangeTo: string) => {
-            const { data: tasks } = await supabase
-              .from('tasks')
-              .select('priority')
-              .or(buildAssignedTasksOr(profileId, extraTaskIds))
-              .gte('created_at', rangeFrom)
-              .lte('created_at', rangeTo);
-            const map: Record<string, number> = {};
-            for (const t of tasks || []) {
-              const label = priorityLabels[t.priority] || t.priority;
-              map[label] = (map[label] || 0) + 1;
-            }
-            return map;
-          };
-
-          const [currMap, prevMap] = await Promise.all([
-            fetchByPriority(fromIso, toIso),
-            widget.comparePrev && prevFromIso && prevToIso ? fetchByPriority(prevFromIso, prevToIso) : Promise.resolve({} as Record<string, number>),
-          ]);
-
-          if (widget.comparePrev) {
-            const keys = Array.from(new Set([...Object.keys(currMap), ...Object.keys(prevMap)])).sort();
-            if (!cancelled) setData(keys.map((name) => ({ name, atual: currMap[name] ?? 0, anterior: prevMap[name] ?? 0 })));
-          } else {
-            const keys = Object.keys(currMap).sort();
-            if (!cancelled) setData(keys.map((name) => ({ name, value: currMap[name] ?? 0 })));
-          }
+          const byM = new Map<string, any>((scores || []).map((s: any) => [s.year_month, s]));
+          const field: Record<string, string> = { score: 'score', completed: 'completed_tasks', onTime: 'on_time_tasks', late: 'late_tasks' };
+          const series = widget.series?.length ? widget.series : ['score'];
+          if (!cancelled) setData({
+            labels: months.map((m) => format(new Date(`${m}-01T12:00:00`), 'MMM/yy', { locale: ptBR })),
+            series: series.map((k) => ({ key: k, name: SCORE_SERIES.find((s) => s[0] === k)?.[1] || k, values: months.map((m) => Number(byM.get(m)?.[field[k]] ?? 0)) })),
+          });
         }
 
         else if (widget.type === 'completion_rate') {
@@ -711,7 +647,7 @@ function useWidgetData(widget: Widget, profileId: string | undefined) {
     return () => {
       cancelled = true;
     };
-  }, [profileId, widget.type, widget.dateRange, widget.chartVariant, widget.comparePrev]);
+  }, [profileId, widget.type, widget.dateRange, widget.comparePrev, widget.groupBy, (widget.series || []).join(',')]);
 
   return { data, loading };
 }
@@ -723,601 +659,206 @@ function formatDelta(current: number, previous: number) {
   return `${sign}${pct.toFixed(0)}%`;
 }
 
-// ─── Stat Widget ─────────────────────────────────────────────────────────────
+// ─── UI ──────────────────────────────────────────────────────────────────────
+// Same look as Tarefas › Relatórios (src/styles/my-panel.css, prefix mp-): no page header, only the widgets and
+// "Adicionar widget". Each widget has one small "Dados" button that changes WHAT it shows (series compared in the line,
+// grouping of the distribution, indicator of a number card, period, chart type, size) without changing its place.
 
-function StatWidget({
-  widget,
-  onRemove,
-  onChangeSize,
-  onChangeDateRange,
-  onToggleCompare,
-}: {
-  widget: Widget;
-  onRemove: () => void;
-  onChangeSize: (s: WidgetSize) => void;
-  onChangeDateRange: (r: string) => void;
-  onToggleCompare: () => void;
-}) {
-  const { profile } = useAuth();
-  const { data, loading } = useWidgetData(widget, profile?.id);
-  const def = WIDGET_DEFS.find((d) => d.type === widget.type)!;
+const BAD_WHEN_UP: WidgetType[] = ['late_tasks', 'pending_tasks', 'avg_completion_time'];
+const KIND = (t: WidgetType) => (STAT_TYPES.includes(t) ? 'stat' : t === 'tasks_timeline' || t === 'score_comparison' ? 'trend' : 'dist');
 
-  const colorMap: Partial<Record<WidgetType, string>> = {
-    pending_tasks: 'text-warning',
-    completed_tasks: 'text-success',
-    late_tasks: 'text-destructive',
-    monthly_score: 'text-primary',
-    messages_sent: 'text-secondary',
-    completion_rate: 'text-success',
-    avg_completion_time: 'text-primary',
-  };
-
-  const bgMap: Partial<Record<WidgetType, string>> = {
-    pending_tasks: 'bg-warning/10',
-    completed_tasks: 'bg-success/10',
-    late_tasks: 'bg-destructive/10',
-    monthly_score: 'bg-primary/10',
-    messages_sent: 'bg-secondary/10',
-    completion_rate: 'bg-success/10',
-    avg_completion_time: 'bg-primary/10',
-  };
-
-  const currentValue = data?.value ?? 0;
-  const previousValue = data?.previous ?? 0;
-
+function Chips<T extends string>({ value, options, onChange }: { value: T | undefined; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
   return (
-    <Card className="relative group h-full">
-      <WidgetControls
-        widget={widget}
-        onRemove={onRemove}
-        onChangeSize={onChangeSize}
-        onChangeDateRange={onChangeDateRange}
-        onToggleCompare={onToggleCompare}
-      />
-      <CardContent className="flex flex-col items-center justify-center p-6 h-full gap-3">
-        <div className={cn('flex h-12 w-12 items-center justify-center rounded-2xl', bgMap[widget.type] || 'bg-muted')}>
-          <span className={cn('', colorMap[widget.type] || 'text-foreground')}>{def.icon}</span>
-        </div>
-
-        {loading ? (
-          <Skeleton className="h-8 w-16 rounded" />
-        ) : (
-          <div className="flex flex-col items-center gap-1">
-            <p className={cn('text-4xl font-bold tabular-nums', colorMap[widget.type] || 'text-foreground')}>
-              {currentValue}{data?.suffix || ''}
-            </p>
-            {widget.comparePrev && widgetSupportsCompare(widget.type) ? (
-              <p className="text-[10px] text-muted-foreground">
-                Anterior: {previousValue}{data?.suffix || ''} ({formatDelta(currentValue, previousValue)})
-              </p>
-            ) : null}
-          </div>
-        )}
-
-        <p className="text-sm text-muted-foreground text-center font-medium">{def.label}</p>
-        <p className="text-[10px] text-muted-foreground/60">{DATE_RANGES.find((d) => d.value === widget.dateRange)?.label}</p>
-      </CardContent>
-    </Card>
-  );
-}
-
-// ─── Controls ────────────────────────────────────────────────────────────────
-
-function WidgetControls({
-  widget,
-  onRemove,
-  onChangeSize,
-  onChangeDateRange,
-  onChangeChartVariant,
-  onToggleCompare,
-}: {
-  widget: Widget;
-  onRemove: () => void;
-  onChangeSize: (s: WidgetSize) => void;
-  onChangeDateRange: (r: string) => void;
-  onChangeChartVariant?: (v: ChartVariant) => void;
-  onToggleCompare: () => void;
-}) {
-  const allowedVariants = getAllowedChartVariants(widget.type);
-
-  return (
-    <div className="absolute top-2 right-2 z-10 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 backdrop-blur-sm p-1 rounded-md border border-border/50 shadow-sm">
-      <Select value={widget.dateRange} onValueChange={onChangeDateRange}>
-        <SelectTrigger className="h-7 w-[110px] text-[10px] border-none bg-transparent hover:bg-muted/50 focus:ring-0">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {DATE_RANGES.map((d) => (
-            <SelectItem key={d.value} value={d.value} className="text-xs">
-              {d.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      {allowedVariants.length > 1 && onChangeChartVariant ? (
-        <>
-          <div className="w-px h-4 bg-border/50 mx-1" />
-          <Select value={widget.chartVariant || getDefaultChartVariant(widget.type) || 'bar'} onValueChange={(v) => onChangeChartVariant(v as ChartVariant)}>
-            <SelectTrigger className="h-7 w-[78px] text-[10px] border-none bg-transparent hover:bg-muted/50 focus:ring-0">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {allowedVariants.map((v) => (
-                <SelectItem key={v} value={v} className="text-xs">
-                  {v === 'bar' ? 'Barra' : v === 'line' ? 'Linha' : v === 'pie' ? 'Pizza' : v === 'donut' ? 'Rosca' : 'Área'}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </>
-      ) : null}
-
-      {widgetSupportsCompare(widget.type) ? (
-        <>
-          <div className="w-px h-4 bg-border/50 mx-1" />
-          <button
-            onClick={onToggleCompare}
-            title="Comparar com período anterior"
-            className={cn(
-              'flex h-7 items-center gap-1 rounded-sm px-2 text-[10px] transition-colors',
-              widget.comparePrev ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
-            )}
-          >
-            <TrendingUp className="h-3.5 w-3.5" />
-            Comp.
-          </button>
-        </>
-      ) : null}
-
-      <div className="w-px h-4 bg-border/50 mx-1" />
-      <Select value={widget.size} onValueChange={(v) => onChangeSize(v as WidgetSize)}>
-        <SelectTrigger className="h-7 w-[90px] text-[10px] border-none bg-transparent hover:bg-muted/50 focus:ring-0">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {(Object.keys(SIZE_LABELS) as WidgetSize[]).map((s) => (
-            <SelectItem key={s} value={s} className="text-xs">
-              {SIZE_LABELS[s]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <div className="w-px h-4 bg-border/50 mx-1" />
-      <button onClick={onRemove} className="flex h-7 w-7 items-center justify-center rounded-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors">
-        <X className="h-3.5 w-3.5" />
-      </button>
-      <div
-        className="w-px h-4 bg-border/50 mx-1 cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground flex items-center justify-center px-1 drag-handle"
-        title="Arraste para mover"
-      >
-        <GripVertical className="h-4 w-4" />
-      </div>
+    <div className="mp-chips">
+      {options.map(([v, l]) => <button key={v} type="button" className={cn('ui-chip', value === v && 'on')} aria-pressed={value === v} onClick={() => onChange(v)}>{l}</button>)}
     </div>
   );
 }
 
-// ─── Chart Widget ─────────────────────────────────────────────────────────────
-
-function ChartWidget({
-  widget,
-  onRemove,
-  onChangeSize,
-  onChangeDateRange,
-  onChangeChartVariant,
-  onToggleCompare,
-}: {
-  widget: Widget;
-  onRemove: () => void;
-  onChangeSize: (s: WidgetSize) => void;
-  onChangeDateRange: (r: string) => void;
-  onChangeChartVariant: (v: ChartVariant) => void;
-  onToggleCompare: () => void;
-}) {
-  const { profile } = useAuth();
-  const { data, loading } = useWidgetData(widget, profile?.id);
-  const def = WIDGET_DEFS.find((d) => d.type === widget.type)!;
-
-  const isEmpty = !data || (Array.isArray(data) && data.length === 0);
-
-  const effectiveVariant: ChartVariant = useMemo(() => {
-    const allowed = getAllowedChartVariants(widget.type);
-    const v = widget.chartVariant || getDefaultChartVariant(widget.type) || allowed[0] || 'bar';
-    // comparação não fica legível em pizza/donut
-    if (widget.comparePrev && (v === 'pie' || v === 'donut')) return 'bar';
-    return v;
-  }, [widget.type, widget.chartVariant, widget.comparePrev]);
-
+function DataMenu({ widget, onUpdate, onRemove }: { widget: Widget; onUpdate: (p: Partial<Widget>) => void; onRemove: () => void }) {
+  const kind = KIND(widget.type);
+  const seriesOpts = widget.type === 'score_comparison' ? SCORE_SERIES : TIMELINE_SERIES;
+  const series = widget.series?.length ? widget.series : widget.type === 'score_comparison' ? ['score'] : ['done', 'created'];
+  const setSeries = (i: 0 | 1, k: string) => {
+    const next = [...series];
+    if (i === 1 && k === '__none') next.splice(1); else { next[i] = k; if (i === 0 && next[1] === k) next.splice(1); }
+    onUpdate({ series: next.filter(Boolean) });
+  };
+  const variants = getAllowedChartVariants(widget.type).filter((v) => v !== 'pie');
+  const ranges = widget.type === 'score_comparison' ? DATE_RANGES.filter((r) => r.value === '6m' || r.value === '12m') : DATE_RANGES;
   return (
-    <Card className="relative group h-full">
-      <WidgetControls
-        widget={widget}
-        onRemove={onRemove}
-        onChangeSize={onChangeSize}
-        onChangeDateRange={onChangeDateRange}
-        onChangeChartVariant={onChangeChartVariant}
-        onToggleCompare={onToggleCompare}
-      />
-
-      <CardHeader className="pb-2 pt-4 px-4">
-        <CardTitle className="text-sm font-semibold flex items-center gap-2">
-          <span className="text-primary">{def.icon}</span>
-          {def.label}
-          <span className="ml-auto text-[10px] font-normal text-muted-foreground">{DATE_RANGES.find((d) => d.value === widget.dateRange)?.label}</span>
-        </CardTitle>
-      </CardHeader>
-
-      <CardContent className="px-2 pb-4">
-        {loading ? (
-          <ChartSkeleton height="h-40" />
-        ) : isEmpty ? (
-          <div className="flex flex-col items-center justify-center h-40 text-center">
-            <BarChart2 className="h-8 w-8 text-muted-foreground/40 mb-2" />
-            <p className="text-xs text-muted-foreground">Sem dados no período</p>
-          </div>
-        ) : widget.type === 'tasks_by_status' || widget.type === 'tasks_pie' ? (
-          effectiveVariant === 'pie' ? (
-            <ResponsiveContainer width="100%" height={200}>
-              <PieChart>
-                <Pie
-                  data={data}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={70}
-                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  labelLine={false}
-                >
-                  {(data as any[]).map((_: any, i: number) => (
-                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{
-                    fontSize: 12,
-                    background: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: '8px',
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : (
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={data} margin={{ left: -20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip
-                  contentStyle={{
-                    fontSize: 12,
-                    background: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: '8px',
-                  }}
-                />
-                {widget.comparePrev ? (
-                  <>
-                    <Legend wrapperStyle={{ fontSize: '10px' }} />
-                    <Bar dataKey="anterior" name="Anterior" fill="hsl(var(--muted-foreground))" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="atual" name="Atual" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                  </>
-                ) : (
-                  <Bar dataKey="value" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                )}
-              </BarChart>
-            </ResponsiveContainer>
-          )
-        ) : widget.type === 'tasks_timeline' ? (
-          effectiveVariant === 'bar' ? (
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={data} margin={{ left: -20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip
-                  contentStyle={{
-                    fontSize: 12,
-                    background: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: '8px',
-                  }}
-                />
-                {widget.comparePrev ? (
-                  <>
-                    <Legend wrapperStyle={{ fontSize: '10px' }} />
-                    <Bar dataKey="anterior" name="Anterior" fill="hsl(var(--muted-foreground))" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="atual" name="Atual" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                  </>
-                ) : (
-                  <Bar dataKey="concluídas" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                )}
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <ResponsiveContainer width="100%" height={200}>
-              <LineChart data={data} margin={{ left: -20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip
-                  contentStyle={{
-                    fontSize: 12,
-                    background: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: '8px',
-                  }}
-                />
-                {widget.comparePrev ? (
-                  <>
-                    <Legend wrapperStyle={{ fontSize: '10px' }} />
-                    <Line type="monotone" dataKey="anterior" name="Anterior" stroke="hsl(var(--muted-foreground))" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="atual" name="Atual" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 2 }} />
-                  </>
-                ) : (
-                  <Line type="monotone" dataKey="concluídas" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
-                )}
-              </LineChart>
-            </ResponsiveContainer>
-          )
-        ) : widget.type === 'score_comparison' ? (
-          effectiveVariant === 'line' ? (
-            <ResponsiveContainer width="100%" height={200}>
-              <LineChart data={data} margin={{ left: -20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="mês" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip
-                  contentStyle={{
-                    fontSize: 12,
-                    background: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: '8px',
-                  }}
-                />
-                <Line type="monotone" dataKey="score" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 3 }} />
-              </LineChart>
-            </ResponsiveContainer>
-          ) : (
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={data} margin={{ left: -20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="mês" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip
-                  contentStyle={{
-                    fontSize: 12,
-                    background: 'hsl(var(--card))',
-                    border: '1px solid hsl(var(--border))',
-                    borderRadius: '8px',
-                  }}
-                />
-                <Bar dataKey="score" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )
-        ) : null}
-      </CardContent>
-    </Card>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="mp-dbtn" title="Escolher os dados deste gráfico"><SlidersHorizontal className="h-3.5 w-3.5" />Dados</button>
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={6} className="mp-pop w-[340px] p-0">
+        <div className="mp-pop-in">
+          {kind === 'stat' ? (
+            <section><h5>Indicador</h5><Chips value={widget.type} options={STAT_TYPES.map((t) => [t, WIDGET_DEFS.find((d) => d.type === t)!.label] as const)} onChange={(t) => onUpdate({ type: t })} /></section>
+          ) : null}
+          {kind === 'trend' ? (
+            <section>
+              <h5>Comparar</h5>
+              <p className="mp-hint"><i className="a" />Linha principal</p>
+              <Chips value={series[0]} options={seriesOpts} onChange={(k) => setSeries(0, k)} />
+              <p className="mp-hint"><i className="b" />Comparar com</p>
+              <Chips value={series[1] || '__none'} options={[['__none', 'Nada'] as const, ...seriesOpts.filter(([k]) => k !== series[0])]} onChange={(k) => setSeries(1, k)} />
+            </section>
+          ) : null}
+          {kind === 'dist' ? (
+            <section><h5>Agrupar por</h5><Chips value={widget.groupBy || defaultGroup(widget.type)} options={GROUPS} onChange={(g) => onUpdate({ groupBy: g })} /></section>
+          ) : null}
+          {kind !== 'trend' && widgetSupportsCompare(widget.type) ? (
+            <label className="mp-sw"><span>Comparar com o período anterior</span><Switch checked={!!widget.comparePrev} onCheckedChange={(v) => onUpdate({ comparePrev: v })} /></label>
+          ) : null}
+          <section><h5>Período</h5><Chips value={widget.dateRange} options={ranges.map((r) => [r.value, r.short] as const)} onChange={(v) => onUpdate({ dateRange: v })} /></section>
+          {kind !== 'stat' && variants.length > 1 ? (
+            <section><h5>Tipo de gráfico</h5><Chips value={(widget.chartVariant === 'pie' ? 'donut' : widget.chartVariant) as ChartVariant} options={variants.map((v) => [v, VARIANT_LABEL[v]] as const)} onChange={(v) => onUpdate({ chartVariant: v })} /></section>
+          ) : null}
+          <section><h5>Tamanho</h5><Chips value={widget.size} options={(Object.keys(SIZE_LABELS) as WidgetSize[]).map((s) => [s, SIZE_LABELS[s]] as const)} onChange={(s) => onUpdate({ size: s })} /></section>
+        </div>
+        <div className="mp-pop-foot"><button type="button" className="mp-rm" onClick={onRemove}><Trash2 className="h-3.5 w-3.5" />Remover do painel</button></div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
-// ─── Widget Router ────────────────────────────────────────────────────────────
-
-function WidgetRenderer({
-  widget,
-  onRemove,
-  onChangeSize,
-  onChangeDateRange,
-  onChangeChartVariant,
-  onToggleCompare,
-}: {
-  widget: Widget;
-  onRemove: () => void;
-  onChangeSize: (s: WidgetSize) => void;
-  onChangeDateRange: (r: string) => void;
-  onChangeChartVariant: (v: ChartVariant) => void;
-  onToggleCompare: () => void;
-}) {
-  const statTypes: WidgetType[] = ['pending_tasks', 'completed_tasks', 'late_tasks', 'monthly_score', 'messages_sent', 'completion_rate', 'avg_completion_time'];
-  if (statTypes.includes(widget.type)) {
-    return (
-      <StatWidget
-        widget={widget}
-        onRemove={onRemove}
-        onChangeSize={onChangeSize}
-        onChangeDateRange={onChangeDateRange}
-        onToggleCompare={onToggleCompare}
-      />
-    );
-  }
-
+function Shell({ widget, title, sub, onUpdate, onRemove, children, className }: { widget: Widget; title: string; sub?: React.ReactNode; onUpdate: (p: Partial<Widget>) => void; onRemove: () => void; children: React.ReactNode; className?: string }) {
   return (
-    <ChartWidget
-      widget={widget}
-      onRemove={onRemove}
-      onChangeSize={onChangeSize}
-      onChangeDateRange={onChangeDateRange}
-      onChangeChartVariant={onChangeChartVariant}
-      onToggleCompare={onToggleCompare}
-    />
+    <section className={cn('mp-card', className)}>
+      <header>
+        <div className="mp-ttl"><h3>{title}</h3>{sub ? <span>{sub}</span> : null}</div>
+        <div className="mp-tools">
+          <span className="mp-grip" title="Arraste para mover"><GripVertical className="h-4 w-4" /></span>
+          <DataMenu widget={widget} onUpdate={onUpdate} onRemove={onRemove} />
+        </div>
+      </header>
+      <div className="mp-body">{children}</div>
+    </section>
   );
+}
+
+function StatWidget({ widget, onUpdate, onRemove }: { widget: Widget; onUpdate: (p: Partial<Widget>) => void; onRemove: () => void }) {
+  const { profile } = useAuth();
+  const { data, loading } = useWidgetData(widget, profile?.id);
+  const def = WIDGET_DEFS.find((d) => d.type === widget.type)!;
+  const v = Number(data?.value ?? 0), p = Number(data?.previous ?? 0);
+  const cmp = widget.comparePrev && widgetSupportsCompare(widget.type) && data?.previous != null;
+  const up = v > p, same = v === p;
+  const good = same ? 'eq' : (up !== BAD_WHEN_UP.includes(widget.type)) ? 'up' : 'down';
+  const tone = widget.type === 'late_tasks' && v > 0 ? 'r' : widget.type === 'completed_tasks' ? 'g' : '';
+  const period = widget.type === 'monthly_score' ? 'Mês atual' : DATE_RANGES.find((d) => d.value === widget.dateRange)?.label;
+  return (
+    <Shell widget={widget} title={def.label} sub={period} onUpdate={onUpdate} onRemove={onRemove} className="mp-stat">
+      {loading ? <Skeleton className="h-9 w-20 rounded-lg" /> : (
+        <div className="mp-kpi">
+          <b className={tone}>{v.toLocaleString('pt-BR')}{data?.suffix || ''}</b>
+          {cmp ? <span className={cn('mp-delta', good)}>{formatDelta(v, p)}</span> : null}
+        </div>
+      )}
+      <p className="mp-kpi-sub">
+        {widget.type === 'monthly_score' && data ? `${data.completed ?? 0} concluídas · ${data.onTime ?? 0} no prazo · ${data.late ?? 0} com atraso` : cmp ? `Período anterior: ${p.toLocaleString('pt-BR')}${data?.suffix || ''}` : def.description}
+      </p>
+    </Shell>
+  );
+}
+
+function ChartWidget({ widget, onUpdate, onRemove }: { widget: Widget; onUpdate: (p: Partial<Widget>) => void; onRemove: () => void }) {
+  const { profile } = useAuth();
+  const { data, loading } = useWidgetData(widget, profile?.id);
+  const def = WIDGET_DEFS.find((d) => d.type === widget.type)!;
+  const kind = KIND(widget.type);
+  const variant = widget.chartVariant || getDefaultChartVariant(widget.type) || 'bar';
+  const period = DATE_RANGES.find((d) => d.value === widget.dateRange)?.label;
+  let sub: React.ReactNode = period;
+  let body: React.ReactNode;
+  if (loading && !data) body = <ChartSkeleton height="h-full" />;
+  else if (kind === 'trend') {
+    const labels: string[] = data?.labels || []; const series: Series[] = data?.series || [];
+    const empty = !series.some((s) => s.values.some((x) => x > 0));
+    sub = <>{period}{series.length ? <> · <TrendLegend series={series} /></> : null}</>;
+    body = !labels.length || empty ? <Empty /> : variant === 'bar' ? <ColumnChart labels={labels} series={series} /> : <TrendChart labels={labels} series={series} />;
+  } else {
+    const items: (Slice & { prev?: number })[] = data?.items || [];
+    const g = GROUPS.find(([k]) => k === (widget.groupBy || defaultGroup(widget.type)))?.[1];
+    sub = <>{period} · por {g?.toLowerCase()}{widget.comparePrev ? ' · comparado ao anterior' : ''}</>;
+    body = !items.some((i) => i.value > 0 || (i.prev || 0) > 0) ? <Empty /> : variant === 'bar' || widget.comparePrev ? <BarRows items={items} /> : <DonutChart items={items} caption="tarefas" />;
+  }
+  return <Shell widget={widget} title={def.label} sub={sub} onUpdate={onUpdate} onRemove={onRemove}>{body}</Shell>;
+}
+
+function Empty() {
+  return <div className="mp-empty"><BarChart2 className="h-6 w-6" /><span>Sem dados neste período</span><small>Troque o período ou os dados no botão “Dados”.</small></div>;
 }
 
 // ─── Main Section ─────────────────────────────────────────────────────────────
 
 export function MyDashboardSection() {
-  const { profile } = useAuth();
   const [widgets, setWidgets] = useState<Widget[]>(() => loadWidgets());
   const [showPicker, setShowPicker] = useState(false);
-  const [draggedWidgetIndex, setDraggedWidgetIndex] = useState<number | null>(null);
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
 
-  const persist = (w: Widget[]) => {
-    const normalized = w.map(normalizeWidget);
-    setWidgets(normalized);
-    saveWidgets(normalized);
-  };
-
+  const persist = (w: Widget[]) => { const n = w.map(normalizeWidget); setWidgets(n); saveWidgets(n); };
+  const update = (id: string, p: Partial<Widget>) => persist(widgets.map((w) => (w.id === id ? { ...w, ...p } : w)));
   const addWidget = (type: WidgetType) => {
     const def = WIDGET_DEFS.find((d) => d.type === type)!;
-    const newW: Widget = {
-      id: generateId(),
-      type,
-      size: def.defaultSize,
-      dateRange: '30d',
-      chartVariant: getDefaultChartVariant(type),
-      comparePrev: false,
-    };
-    persist([...widgets, newW]);
+    persist([...widgets, { id: generateId(), type, size: def.defaultSize, dateRange: type === 'score_comparison' ? '6m' : '30d', chartVariant: getDefaultChartVariant(type), comparePrev: false }]);
     setShowPicker(false);
   };
-
   const removeWidget = (id: string) => persist(widgets.filter((w) => w.id !== id));
 
-  const changeSize = (id: string, size: WidgetSize) => persist(widgets.map((w) => (w.id === id ? { ...w, size } : w)));
-
-  const changeDateRange = (id: string, dateRange: string) => persist(widgets.map((w) => (w.id === id ? { ...w, dateRange } : w)));
-
-  const changeChartVariant = (id: string, chartVariant: ChartVariant) =>
-    persist(widgets.map((w) => (w.id === id ? { ...w, chartVariant } : w)));
-
-  const toggleComparePrev = (id: string) =>
-    persist(widgets.map((w) => (w.id === id ? { ...w, comparePrev: !w.comparePrev } : w)));
-
-  const handleDragStart = (e: React.DragEvent, index: number) => {
-    setDraggedWidgetIndex(index);
-    e.dataTransfer.setData('text/plain', index.toString());
-    e.dataTransfer.effectAllowed = 'move';
-
-    setTimeout(() => {
-      if (e.target instanceof HTMLElement) {
-        e.target.style.opacity = '0.5';
-      }
-    }, 0);
-  };
-
-  const handleDragOver = (e: React.DragEvent, index: number) => {
+  const onDragOver = (e: React.DragEvent, index: number) => {
     e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-
-    if (draggedWidgetIndex === null || draggedWidgetIndex === index) return;
-
-    const newWidgets = [...widgets];
-    const draggedWidget = newWidgets[draggedWidgetIndex];
-
-    newWidgets.splice(draggedWidgetIndex, 1);
-    newWidgets.splice(index, 0, draggedWidget);
-
-    setWidgets(newWidgets);
-    setDraggedWidgetIndex(index);
+    if (dragIdx === null || dragIdx === index) return;
+    const next = [...widgets]; const [m] = next.splice(dragIdx, 1); next.splice(index, 0, m);
+    setWidgets(next); setDragIdx(index);
   };
 
-  const handleDragEnd = (e: React.DragEvent) => {
-    if (e.target instanceof HTMLElement) {
-      e.target.style.opacity = '1';
-    }
-    setDraggedWidgetIndex(null);
-    saveWidgets(widgets);
-  };
-
-  const colSpan: Record<WidgetSize, string> = {
-    sm: 'col-span-1',
-    md: 'col-span-2',
-    lg: 'col-span-3',
-  };
-
-  const rowHeight: Record<WidgetSize, string> = {
-    sm: 'h-52',
-    md: 'h-72',
-    lg: 'h-80',
-  };
-
+  const span: Record<WidgetSize, string> = { sm: 'mp-s1', md: 'mp-s2', lg: 'mp-s3' };
   return (
-    <div className="flex flex-col h-full">
-      {/* Header */}
-      <PageHeader className="mx-4 mt-4 md:mx-6" eyebrow="Desempenho" icon={<LayoutDashboard />} title={`Meu Painel`} subtitle=<>Olá, {profile?.display_name || profile?.name}! Veja seu desempenho personalizado.</> actions={<Button onClick={() => setShowPicker(true)} className="gap-2" size="sm">
-          <Plus className="h-4 w-4" />
-          Adicionar widget
-        </Button>} />
-
-      {/* Grid */}
-      <ScrollArea className="flex-1 p-6">
+    <div className="mp-pg">
+      <div className="mp-top">
+        <Button onClick={() => setShowPicker(true)} className="gap-2" size="sm"><Plus className="h-4 w-4" />Adicionar widget</Button>
+      </div>
+      <div className="mp-scroll">
         {widgets.length === 0 ? (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center justify-center py-24 text-center">
-            <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-muted">
-              <LayoutDashboard className="h-10 w-10 text-muted-foreground" />
-            </div>
-            <h3 className="font-display text-xl font-semibold text-foreground mb-2">Painel vazio</h3>
-            <p className="text-muted-foreground mb-6 max-w-xs">Adicione widgets para visualizar suas métricas, gráficos e estatísticas personalizadas.</p>
-            <Button onClick={() => setShowPicker(true)} className="gap-2">
-              <Plus className="h-4 w-4" />
-              Adicionar primeiro widget
-            </Button>
-          </motion.div>
+          <div className="mp-none">
+            <LayoutDashboard className="h-8 w-8" />
+            <h3>Seu painel está vazio</h3>
+            <p>Adicione widgets para acompanhar suas tarefas, mensagens e score.</p>
+            <Button onClick={() => setShowPicker(true)} className="gap-2"><Plus className="h-4 w-4" />Adicionar widget</Button>
+          </div>
         ) : (
-          <div className="grid grid-cols-3 gap-4 auto-rows-auto">
-            <AnimatePresence>
+          <div className="mp-grid">
+            <AnimatePresence initial={false}>
               {widgets.map((widget, index) => (
-                <motion.div
-                  key={widget.id}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  transition={{ duration: 0.15 }}
-                  className={cn(colSpan[widget.size], rowHeight[widget.size], draggedWidgetIndex === index && 'opacity-50')}
+                <motion.div key={widget.id} layout initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.18 }}
+                  className={cn('mp-cell', span[widget.size], STAT_TYPES.includes(widget.type) ? 'mp-h-stat' : `mp-h-${widget.size}`, dragIdx === index && 'mp-dragging')}
                   draggable
-                  onDragStart={(e) => handleDragStart(e as unknown as React.DragEvent, index)}
-                  onDragOver={(e) => handleDragOver(e as unknown as React.DragEvent, index)}
-                  onDragEnd={(e) => handleDragEnd(e as unknown as React.DragEvent)}
-                >
-                  <WidgetRenderer
-                    widget={widget}
-                    onRemove={() => removeWidget(widget.id)}
-                    onChangeSize={(s) => changeSize(widget.id, s)}
-                    onChangeDateRange={(r) => changeDateRange(widget.id, r)}
-                    onChangeChartVariant={(v) => changeChartVariant(widget.id, v)}
-                    onToggleCompare={() => toggleComparePrev(widget.id)}
-                  />
+                  onDragStart={(e) => { setDragIdx(index); (e as unknown as React.DragEvent).dataTransfer.effectAllowed = 'move'; }}
+                  onDragOver={(e) => onDragOver(e as unknown as React.DragEvent, index)}
+                  onDragEnd={() => { setDragIdx(null); saveWidgets(widgets); }}>
+                  {STAT_TYPES.includes(widget.type)
+                    ? <StatWidget widget={widget} onUpdate={(p) => update(widget.id, p)} onRemove={() => removeWidget(widget.id)} />
+                    : <ChartWidget widget={widget} onUpdate={(p) => update(widget.id, p)} onRemove={() => removeWidget(widget.id)} />}
                 </motion.div>
               ))}
             </AnimatePresence>
           </div>
         )}
-      </ScrollArea>
+      </div>
 
-      {/* Widget Picker Dialog */}
       <Dialog open={showPicker} onOpenChange={setShowPicker}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Plus className="h-5 w-5 text-primary" />
-              Adicionar widget ao painel
-            </DialogTitle>
-          </DialogHeader>
-          <ScrollArea className="max-h-[70vh]">
-            <div className="grid grid-cols-2 gap-3 p-1">
-              {WIDGET_DEFS.map((def) => (
-                <button
-                  key={def.type}
-                  onClick={() => addWidget(def.type)}
-                  className="flex items-start gap-3 p-4 rounded-xl border border-border hover:border-primary hover:bg-primary/5 text-left transition-all group"
-                >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary flex-shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
-                    {def.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="font-semibold text-sm text-foreground">{def.label}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{def.description}</p>
-                    <Badge variant="outline" className="mt-2 text-[10px]">
-                      {SIZE_LABELS[def.defaultSize]}
-                    </Badge>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </ScrollArea>
+        <DialogContent className="max-w-2xl flex flex-col">
+          <DialogHeader><DialogTitle>Adicionar widget</DialogTitle></DialogHeader>
+          <div className="mp-pick min-h-0 flex-1 overflow-auto">
+            {WIDGET_DEFS.map((def) => (
+              <button key={def.type} type="button" onClick={() => addWidget(def.type)}>
+                <span className="ic">{def.icon}</span>
+                <span className="tx"><b>{def.label}</b><small>{def.description}</small></span>
+              </button>
+            ))}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

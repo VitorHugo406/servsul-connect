@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils';
 import { format, startOfMonth, endOfMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameMonth, addWeeks, subWeeks, isToday } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { appConfirm } from '@/lib/appDialog';
+import '@/styles/calendar-month.css';
 
 interface CalendarEvent {
   id: string;
@@ -63,6 +64,7 @@ interface TaskDeadline {
   task_number: number;
   status: string;
   completed_at: string | null;
+  assigned_to?: string | null;
 }
 
 interface UserProfile {
@@ -365,6 +367,7 @@ export function CalendarSection() {
   const getTimedEventsForDate = (date: Date) => events.filter(e => !e.all_day && isSameDay(new Date(e.start_date), date));
   const getEventHour = (event: CalendarEvent) => new Date(event.start_date).getHours();
 
+  const PRI_HEX: Record<string, string> = { urgent: '#e5484d', high: '#f76b15', medium: '#3e63dd', low: '#8b8d98' };
   const priorityColors: Record<string, string> = { urgent: 'bg-red-500', high: 'bg-orange-500', medium: 'bg-blue-500', low: 'bg-gray-500' };
   const myInvites = events.filter(e => e.participants?.some(p => p.profile_id === profile?.id && p.status === 'pending'));
   const navigateMonth = (dir: number) => setCurrentMonth(prev => dir > 0 ? addMonths(prev, 1) : subMonths(prev, 1));
@@ -927,6 +930,45 @@ export function CalendarSection() {
                 </button>
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigateMonth(1)}><ChevronRight className="h-4 w-4" /></Button>
               </div>
+              {!isMobile ? (
+                <>
+                  <div className="cm-dows">{['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map((d) => <span key={d}>{d}</span>)}</div>
+                  <div className="cm-grid" style={{ gridTemplateRows: `repeat(${Math.ceil(monthDays.length / 7)}, minmax(0, 1fr))` }}>
+                    {monthDays.map((day) => {
+                      const dayEvents = getEventsForDate(day);
+                      const dayTasks = getTasksForDate(day);
+                      const items = [
+                        ...dayEvents.map((e) => ({ k: 'e' + e.id, t: e.title, c: e.color || '#3e63dd', time: e.all_day ? null : format(new Date(e.start_date), 'HH:mm') })),
+                        ...dayTasks.map((t) => ({ k: 't' + t.id, t: t.title, c: PRI_HEX[t.priority] || '#8b8d98', time: null as string | null })),
+                      ];
+                      const seen = new Set<string>();
+                      const people: { id: string; name: string; avatar: string | null }[] = [];
+                      const addP = (id?: string | null, name?: string | null, avatar?: string | null) => { if (!id || seen.has(id)) return; seen.add(id); people.push({ id, name: name || 'Pessoa', avatar: avatar || null }); };
+                      for (const e of dayEvents) for (const pt of e.participants || []) addP(pt.profile_id, pt.profile?.display_name || pt.profile?.name, pt.profile?.avatar_url);
+                      for (const t of dayTasks) { const u = allUsers.find((x) => x.id === t.assigned_to); if (u) addP(u.id, u.display_name || u.name, u.avatar_url); }
+                      const isCurrentMonth = isSameMonth(day, currentMonth);
+                      return (
+                        <button key={day.toISOString()} type="button" onClick={() => setSelectedDate(day)} aria-pressed={isSameDay(day, selectedDate)}
+                          className={cn('cm-day', !isCurrentMonth && 'out', isToday(day) && 'today', isSameDay(day, selectedDate) && 'sel')}>
+                          <span className="cm-top"><span className="cm-num">{format(day, 'd')}</span>{items.length ? <span className="cm-count">{items.length} {items.length === 1 ? 'item' : 'itens'}</span> : null}</span>
+                          {items.slice(0, 2).map((it) => <span key={it.k} className="cm-ev" style={{ background: it.c }}>{it.time ? <b>{it.time}</b> : null}<span>{it.t}</span></span>)}
+                          {items.length > 2 || people.length ? (
+                            <span className="cm-foot">
+                              {items.length > 2 ? <span className="cm-more">+{items.length - 2} mais</span> : <span />}
+                              {people.length ? (
+                                <span className="cm-stack">
+                                  {people.slice(0, 3).map((pp) => <span key={pp.id} className="cm-av" title={pp.name}>{pp.avatar ? <img src={pp.avatar} alt="" loading="lazy" /> : pp.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>)}
+                                  {people.length > 3 ? <span className="cm-stack-n">+{people.length - 3}</span> : null}
+                                </span>
+                              ) : null}
+                            </span>
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (<>
               <div className="grid grid-cols-7 gap-px mb-px">
                 {['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].map(d => (
                   <div key={d} className="text-center text-[10px] font-medium text-muted-foreground py-1">{d}</div>
@@ -973,6 +1015,7 @@ export function CalendarSection() {
                   );
                 })}
               </div>
+              </>)}
             </div>
 
             {/* Right panel */}

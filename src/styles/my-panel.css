@@ -1,0 +1,72 @@
+/* Meu Painel (MyDashboardSection): no page header — only the widgets and "Adicionar widget". Same panels as
+   Tarefas › Relatórios (16px radius, title + subtitle), charts from ProCharts. Theme tokens only. */
+.mp-pg { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.mp-top { display: flex; justify-content: flex-end; padding: 16px 24px 0; flex: none; }
+.mp-scroll { flex: 1; min-height: 0; overflow: auto; padding: 12px 24px 24px; }
+.mp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; grid-auto-flow: row dense; }
+.mp-s1 { grid-column: span 1; } .mp-s2 { grid-column: span 2; } .mp-s3 { grid-column: span 3; }
+.mp-h-stat { height: 176px; } .mp-h-sm { height: 260px; } .mp-h-md { height: 300px; } .mp-h-lg { height: 340px; }
+@media (max-width: 1100px) { .mp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mp-s3 { grid-column: span 2; } }
+@media (max-width: 700px) { .mp-grid { grid-template-columns: minmax(0, 1fr); } .mp-s2, .mp-s3 { grid-column: span 1; } }
+.mp-cell { min-width: 0; }
+.mp-dragging { opacity: .45; }
+
+.mp-card { height: 100%; min-width: 0; display: flex; flex-direction: column; border: 1px solid hsl(var(--border)); border-radius: 16px; background: hsl(var(--card)); padding: 16px 18px; }
+.mp-card > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex: none; }
+.mp-ttl { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mp-ttl h3 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-ttl > span { font-size: 12.5px; color: hsl(var(--muted-foreground)); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.mp-ttl .pc-leg { display: inline-flex; gap: 10px; font-size: 12px; }
+.mp-tools { display: flex; align-items: center; gap: 2px; flex: none; }
+.mp-grip { display: grid; place-items: center; width: 26px; height: 28px; color: hsl(var(--muted-foreground)); cursor: grab; opacity: 0; transition: opacity .15s ease; }
+.mp-card:hover .mp-grip { opacity: .8; }
+.mp-dbtn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px !important; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--muted-foreground)); font-size: 12px; font-weight: 500; box-shadow: none !important; transition: background-color .15s, color .15s; }
+.mp-dbtn:hover, .mp-dbtn[data-state="open"] { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+.mp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* number cards */
+.mp-stat .mp-body { justify-content: flex-end; gap: 4px; }
+.mp-kpi { display: flex; align-items: baseline; gap: 10px; }
+.mp-kpi b { font-size: 34px; font-weight: 600; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.mp-kpi b.g { color: #15803d; } .mp-kpi b.r { color: #d92d20; }
+html.dark .mp-kpi b.g { color: #4ade80; } html.dark .mp-kpi b.r { color: #f87171; }
+.mp-delta { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.mp-delta.up { background: rgb(34 197 94 / .12); color: #15803d; }
+.mp-delta.down { background: rgb(239 68 68 / .12); color: #d92d20; }
+.mp-delta.eq { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+html.dark .mp-delta.up { color: #4ade80; } html.dark .mp-delta.down { color: #f87171; }
+.mp-kpi-sub { font-size: 12.5px; color: hsl(var(--muted-foreground)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.mp-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; color: hsl(var(--muted-foreground)); }
+.mp-empty svg { opacity: .4; margin-bottom: 4px; }
+.mp-empty span { font-size: 13px; font-weight: 500; color: hsl(var(--foreground) / .8); }
+.mp-empty small { font-size: 12px; }
+
+.mp-none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 96px 16px; text-align: center; color: hsl(var(--muted-foreground)); }
+.mp-none h3 { font-size: 17px; font-weight: 600; color: hsl(var(--foreground)); margin-top: 6px; }
+.mp-none p { font-size: 13.5px; max-width: 320px; margin-bottom: 10px; }
+
+/* "Dados" popover */
+.mp-pop { border-radius: 14px !important; overflow: hidden; }
+.mp-pop-in { max-height: min(70vh, 520px); overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+.mp-pop h5 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: hsl(var(--muted-foreground)); margin-bottom: 7px; }
+.mp-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.mp-chips .ui-chip { height: 28px; }
+.mp-hint { display: flex; align-items: center; gap: 6px; font-size: 12px; color: hsl(var(--foreground) / .8); margin: 8px 0 6px; }
+.mp-hint:first-of-type { margin-top: 0; }
+.mp-hint i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.mp-hint i.a { background: hsl(var(--primary)); }
+.mp-hint i.b { background: repeating-linear-gradient(90deg, hsl(var(--muted-foreground) / .7) 0 4px, transparent 4px 7px); }
+.mp-sw { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.mp-pop-foot { border-top: 1px solid hsl(var(--border)); padding: 8px 10px; }
+.mp-rm { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border-radius: 8px !important; font-size: 12.5px; color: #d92d20; background: none; box-shadow: none !important; }
+.mp-rm:hover { background: rgb(239 68 68 / .1); }
+
+/* widget picker */
+.mp-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 2px; }
+.mp-pick button { display: flex; align-items: flex-start; gap: 12px; padding: 12px; text-align: left; border: 1px solid hsl(var(--border)); border-radius: 12px !important; background: hsl(var(--card)); box-shadow: none !important; transition: border-color .15s, background-color .15s; }
+.mp-pick button:hover { border-color: hsl(var(--primary) / .6); background: hsl(var(--primary) / .05); }
+.mp-pick .ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+.mp-pick .tx { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mp-pick b { font-size: 13.5px; font-weight: 600; }
+.mp-pick small { font-size: 12px; color: hsl(var(--muted-foreground)); }

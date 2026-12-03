@@ -1329,7 +1329,6 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
         <MessageSquare className="h-4 w-4" />
         <h4 className="font-semibold text-sm">Comentários e atividade</h4>
       </div>
-      {!isMobile ? <button type="button" className="tdx-xin" onClick={toggleWide} title="Ocultar comentários" aria-label="Ocultar comentários"><PanelRightClose className="h-4 w-4" /></button> : null}
       <Button
         variant="ghost"
         size="sm"
@@ -1389,7 +1388,7 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
         {renderTemplateBanner()}
         {renderWarBanner()}
         <div className="flex flex-1 min-h-0">
-          <div className="flex flex-col flex-1 min-w-0 min-h-0">
+          <div className="tdx-mcol flex flex-col flex-1 min-w-0 min-h-0">
           {L(renderHeader(true))}
           <ScrollArea className="tdx-canvas flex-1 min-w-0 border-t border-border">
             <div className="tdx-main pb-8" style={{ ['--colc' as string]: curCol?.color || 'hsl(var(--primary))' }}>
@@ -1414,13 +1413,14 @@ export function TaskDetailDialog({ task, open, onOpenChange, onUpdateTask, taskL
           </ScrollArea>
           </div>
 
-          {wide ? <aside className="tdx-side w-[380px] flex-shrink-0 flex flex-col min-h-0 border-l border-border">
+          {/* always mounted: the panel width animates and this column slides in/out without remounting */}
+          <aside className="tdx-side w-[380px] flex-shrink-0 flex flex-col min-h-0 border-l border-border" aria-hidden={!wide} {...(!wide ? { inert: '' } : {})}>
             {commentsHeader}
             <ScrollArea className="flex-1">
               {renderTimeline()}
             </ScrollArea>
             {renderCommentInput()}
-          </aside> : null}
+          </aside>
         </div>
 
         {L(renderFooter())}
