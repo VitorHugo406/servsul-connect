@@ -1494,7 +1494,6 @@ export default function EwwonApp() {
               }} isMuted={isMuted(cur)} onMute={(on, dur) => { setMute(cur, on, dur); toast(on ? 'Conversa silenciada' : 'Notificações reativadas'); }} onSet={(patch) => setChatSet(cur, patch)} onClose={() => setSheetOn(false)} /> : null}
             </div>
           </div>
-          <div id="toast" className={toastOn ? 'on' : ''}>{toastTxt}</div>
           <ImageViewer media={viewer} onClose={() => setViewer(null)} />
         </div>
 
@@ -1503,6 +1502,9 @@ export default function EwwonApp() {
           <div className="pgh"><button className="lq pgb" id="pgb" aria-label="Voltar" onClick={pgBack}><I n="chevL" /></button><b id="pgt">{top ? pageTitle(top) : ''}</b><span style={{ minWidth: 38 }} /></div>
           <div className="pgc" id="pgc" key={pages.length + (top?.kind || '')}>{top ? <EwwonPage spec={top} api={api} /> : null}</div>
         </div>
+
+        {/* toast at the phone level, above pages (#pg z 70) and sheets (z 81) */}
+        <div id="toast" className={toastOn ? 'on' : ''}>{toastTxt}</div>
 
         {ctMenu ? (
           <div className="ewx-ctm-bg" onClick={() => setCtMenu(null)}>
@@ -1818,7 +1820,7 @@ function GlobalSheet({ spec, api, close, statusClear, setStatusClear }: { spec: 
   }
   if (spec.kind === 'newchat') {
     // You can also talk to yourself (notes to self), listed first as "Nome (você)".
-    const list = Object.values(P).filter((p) => !p.sys && p.n.toLowerCase().includes(qq.toLowerCase())).sort((a, b) => Number(!!b.me) - Number(!!a.me));
+    const list = Object.values(P).filter((p) => !p.sys && p.id !== AI_SENDER_ID && !isSystemSender(p.id) && p.n.toLowerCase().includes(qq.toLowerCase())).sort((a, b) => Number(!!b.me) - Number(!!a.me));
     return (
       <>
         <div className="gp" />
@@ -1838,7 +1840,7 @@ function GlobalSheet({ spec, api, close, statusClear, setStatusClear }: { spec: 
     );
   }
   if (spec.kind === 'newgroup') {
-    const list = Object.values(P).filter((p) => !p.me && !p.sys && p.n.toLowerCase().includes(qq.toLowerCase()));
+    const list = Object.values(P).filter((p) => !p.me && !p.sys && p.id !== AI_SENDER_ID && !isSystemSender(p.id) && p.n.toLowerCase().includes(qq.toLowerCase()));
     return (
       <>
         <div className="gp" />
