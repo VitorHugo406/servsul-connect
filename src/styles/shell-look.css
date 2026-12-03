@@ -238,3 +238,78 @@ html .ewvon-modeflag:not(.ew *) .ewvon-modeflag-th { top: 5px; bottom: 5px; left
 html .ewvon-modeflag:not(.ew *) button { height: 38px; }
 html .ewvon-modeflag:not(.ew *) button[aria-pressed="false"]:hover { color: hsl(var(--foreground)); }
 html.dark .ewvon-main:not(.ew *) { --dkx-bg-ecedef: hsl(var(--muted-solid) / .42); }
+
+/* ---------- 4. Personal image, intensity and decorations (owner 03/12/2026: "tirar o branco total") ---------- */
+.sb-image .sb-ph { inset: 0; background-size: cover; background-position: center; }
+.sb-image::after { content: ''; position: absolute; inset: 0; background: hsl(var(--background) / .45); }
+html.dark .sb-image::after { background: hsl(var(--background) / .6); }
+html[data-shell-int="3"] :is(.sb-image, .sb-photo)::after { background: hsl(var(--background) / .25); }
+html[data-shell-int="1"] :is(.sb-image, .sb-photo)::after { background: hsl(var(--background) / .7); }
+
+/* intensity: an extra wash of colour over any effect (Média is the default; Suave adds nothing) */
+.sb-tint { inset: 0; pointer-events: none; opacity: 0; }
+html[data-shell-int="2"] .sb-tint { opacity: 1; background: radial-gradient(70% 60% at 0% 0%, hsl(215 85% 60% / .22), transparent 70%), radial-gradient(60% 60% at 100% 100%, hsl(265 75% 65% / .2), transparent 70%), radial-gradient(45% 45% at 85% 5%, hsl(175 70% 50% / .14), transparent 70%), linear-gradient(180deg, hsl(220 30% 50% / .06), hsl(220 30% 50% / .12)); }
+html[data-shell-int="3"] .sb-tint { opacity: 1; background: radial-gradient(70% 60% at 0% 0%, hsl(215 90% 58% / .42), transparent 70%), radial-gradient(60% 60% at 100% 100%, hsl(265 80% 62% / .38), transparent 70%), radial-gradient(50% 50% at 85% 5%, hsl(175 75% 45% / .28), transparent 70%), radial-gradient(45% 45% at 10% 95%, hsl(330 80% 62% / .24), transparent 70%), linear-gradient(180deg, hsl(220 35% 45% / .12), hsl(220 35% 40% / .22)); }
+html.dark[data-shell-int="2"] .sb-tint { background: radial-gradient(70% 60% at 0% 0%, hsl(var(--primary) / .16), transparent 70%), radial-gradient(60% 60% at 100% 100%, hsl(210 80% 55% / .14), transparent 70%); }
+html.dark[data-shell-int="3"] .sb-tint { background: radial-gradient(70% 60% at 0% 0%, hsl(var(--primary) / .3), transparent 70%), radial-gradient(60% 60% at 100% 100%, hsl(210 85% 55% / .26), transparent 70%), radial-gradient(50% 50% at 80% 10%, hsl(280 70% 60% / .18), transparent 70%); }
+
+/* decorations (combine with any background); transform/opacity only */
+.sbd { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+/* faixas de luz */
+.sbd-beams i { position: absolute; top: -40%; width: 22vw; height: 180%; transform: rotate(24deg); background: linear-gradient(90deg, transparent, hsl(0 0% 100% / .55), transparent); opacity: .7; will-change: transform; animation: sbd-beam 22s ease-in-out infinite alternate; }
+.sbd-beams i:nth-child(1) { left: 4%; }
+.sbd-beams i:nth-child(2) { left: 34%; width: 12vw; animation-duration: 28s; background: linear-gradient(90deg, transparent, hsl(var(--primary) / .28), transparent); }
+.sbd-beams i:nth-child(3) { left: 62%; width: 26vw; animation-duration: 34s; }
+.sbd-beams i:nth-child(4) { left: 86%; width: 10vw; animation-duration: 25s; background: linear-gradient(90deg, transparent, hsl(200 90% 60% / .26), transparent); }
+html.dark .sbd-beams i { background: linear-gradient(90deg, transparent, hsl(0 0% 100% / .07), transparent); opacity: 1; }
+html.dark .sbd-beams i:nth-child(2) { background: linear-gradient(90deg, transparent, hsl(var(--primary) / .2), transparent); }
+html.dark .sbd-beams i:nth-child(4) { background: linear-gradient(90deg, transparent, hsl(200 90% 60% / .16), transparent); }
+@keyframes sbd-beam { from { transform: translate3d(-6vw, 0, 0) rotate(24deg); } to { transform: translate3d(6vw, 0, 0) rotate(24deg); } }
+/* elementos */
+.sbs { position: absolute; display: block; will-change: transform; animation: sbd-float 30s ease-in-out infinite alternate; color: hsl(var(--primary) / .32); }
+html.dark .sbs { color: hsl(var(--primary) / .28); }
+.sbs:nth-child(3n) { color: hsl(205 85% 55% / .3); }
+.sbs:nth-child(3n+1) { color: hsl(330 75% 60% / .26); }
+.sbs0, .sbs4, .sbs8 { width: 90px; height: 90px; border-radius: 50%; border: 3px solid currentColor; }
+.sbs1, .sbs5, .sbs9 { width: 46px; height: 46px; border-radius: 12px; background: currentColor; }
+.sbs2, .sbs6, .sbs10 { width: 54px; height: 54px; background: linear-gradient(currentColor, currentColor) center / 100% 8px no-repeat, linear-gradient(currentColor, currentColor) center / 8px 100% no-repeat; }
+.sbs3, .sbs7, .sbs11 { width: 20px; height: 20px; border-radius: 50%; background: currentColor; }
+.sbs0 { left: 6%; top: 14%; } .sbs1 { left: 22%; top: 78%; animation-duration: 36s; } .sbs2 { left: 46%; top: 8%; animation-duration: 26s; }
+.sbs3 { left: 64%; top: 64%; animation-duration: 22s; } .sbs4 { right: 6%; top: 30%; width: 140px; height: 140px; animation-duration: 40s; } .sbs5 { right: 20%; top: 86%; animation-duration: 31s; }
+.sbs6 { left: 84%; top: 6%; animation-duration: 29s; } .sbs7 { left: 12%; top: 46%; animation-duration: 24s; } .sbs8 { left: 54%; top: 82%; width: 60px; height: 60px; animation-duration: 33s; }
+.sbs9 { left: 34%; top: 36%; width: 28px; height: 28px; animation-duration: 27s; } .sbs10 { right: 34%; top: 46%; width: 34px; height: 34px; animation-duration: 38s; } .sbs11 { left: 92%; top: 66%; animation-duration: 21s; }
+@keyframes sbd-float { from { transform: translate3d(0, 0, 0) rotate(0); } to { transform: translate3d(24px, -40px, 0) rotate(40deg); } }
+/* pisca-pisca: one wire across the top with bulbs that alternate */
+.sbd-lights svg { position: absolute; left: 0; right: 0; top: 0; width: 100%; height: 60px; }
+.sbd-lights path { fill: none; stroke: hsl(var(--foreground) / .28); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.sbl { position: absolute; left: 0; right: 0; top: 0; height: 60px; will-change: opacity; }
+.sbl-a { background:
+  radial-gradient(circle at 50px 28px, #ff4d5e 0 5px, transparent 6px), radial-gradient(circle at 150px 28px, #ffd23f 0 5px, transparent 6px);
+  background-size: 200px 60px; filter: drop-shadow(0 0 6px rgba(255, 200, 120, .9)); animation: sbd-blink 1.6s ease-in-out infinite alternate; }
+.sbl-b { background:
+  radial-gradient(circle at 100px 38px, #36c275 0 5px, transparent 6px), radial-gradient(circle at 0 9px, #4d8dff 0 5px, transparent 6px);
+  background-size: 200px 60px; filter: drop-shadow(0 0 6px rgba(140, 190, 255, .9)); animation: sbd-blink 1.6s ease-in-out .8s infinite alternate; }
+@keyframes sbd-blink { from { opacity: 1; } to { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .sbd *, .sbl { animation: none !important; } }
+
+/* light themes: glass on a light background needs an edge and a shadow to be seen */
+html:not(.dark):not([data-season]) :is(.ewvon-sidebar, .ewvon-brand, .ewvon-quick-nav, .ewvon-global-calendar-tabs, .ewvon-actions, .ewvon-modeflag):not(.ew *) { --gl-bg: hsl(var(--card) / .66); }
+html:not(.dark) :is(.ewvon-sidebar, .ewvon-brand, .ewvon-quick-nav, .ewvon-global-calendar-tabs, .ewvon-actions, .ewvon-modeflag):not(.ew *) {
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, .07), 0 12px 32px -14px rgba(15, 23, 42, .3), inset 0 1px 0 hsl(0 0% 100% / .7) !important;
+}
+html:not(.dark) .ewvon-main:not(.ew *) { box-shadow: 0 0 0 1px rgba(15, 23, 42, .07), inset 0 0 0 1px hsl(0 0% 100% / .6), 0 18px 50px -26px rgba(15, 23, 42, .35) !important; }
+html:not(.dark) .ewvon-main:not(.ew *) :is([data-ui="card"], .ewvon-glass-panel, .ewvon-glass-card, .dk-panel) { box-shadow: 0 0 0 1px rgba(15, 23, 42, .05), 0 6px 20px -12px rgba(15, 23, 42, .25) !important; }
+/* the default mesh is stronger on light themes (it was almost white) */
+html:not(.dark) .sb-mesh {
+  background:
+    radial-gradient(60% 55% at 8% 4%, hsl(var(--primary) / .26), transparent 70%),
+    radial-gradient(50% 50% at 92% 8%, hsl(205 90% 60% / .24), transparent 70%),
+    radial-gradient(55% 55% at 78% 96%, hsl(275 80% 66% / .2), transparent 70%),
+    radial-gradient(45% 45% at 4% 92%, hsl(160 70% 48% / .18), transparent 70%),
+    linear-gradient(180deg, hsl(220 25% 93%), hsl(220 25% 90%));
+}
+/* previews in Personalização */
+.sb.sb-prev .sbd-lights svg, .sb.sb-prev .sbl { height: 24px; }
+
+/* light themes: the main glass lets more of the background through */
+html:not(.dark) .ewvon-main:not(.ew *) { background: hsl(var(--card-solid) / .4) !important; }

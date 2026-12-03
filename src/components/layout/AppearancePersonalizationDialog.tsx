@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Palette, RotateCcw, Check, Moon, Sun, Sparkles } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
-import { SHELL_BGS, setShellBg, setSeasonNav, setShellPhoto, useShellLook } from '@/lib/shellLook';
+import { SHELL_BGS, SHELL_DECOS, setShellBg, setSeasonNav, setShellPhoto, setShellDeco, setShellIntensity, setShellImage, useShellLook } from '@/lib/shellLook';
 
 const SEASON_NAME: Record<string, string> = { aniversario: 'Seu aniversário', natal: 'Natal', anonovo: 'Ano Novo', carnaval: 'Carnaval', pascoa: 'Páscoa', maes: 'Dia das Mães', namorados: 'Dia dos Namorados', junina: 'Festa Junina', criancas: 'Dia das Crianças', halloween: 'Halloween' };
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -205,6 +205,16 @@ export function AppearancePersonalizationDialog({ open, onOpenChange }: { open: 
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {SHELL_BGS.map((b) => {
                   const off = b.id === 'season' && !look.season;
+                  if (b.id === 'image') return (
+                    <label key={b.id} className="group relative cursor-pointer overflow-hidden rounded-xl border border-border p-2 text-left transition-colors hover:border-primary/50">
+                      <div className="sb sb-prev sb-image">{look.image ? <i className="sb-ph" style={{ backgroundImage: `url(${look.image})` }} /> : <span className="absolute inset-0 grid place-items-center text-[11px] text-muted-foreground">+ Enviar imagem</span>}<span className="sb-prev-card" /></div>
+                      <span className="mt-2 block text-xs font-medium leading-tight">{b.name}</span>
+                      <span className="block text-[11px] leading-tight text-muted-foreground">{look.image ? 'Clique para trocar' : b.hint}</span>
+                      <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; void setShellImage(f).then((ok) => { if (!ok) toast.error('Imagem grande demais para guardar neste navegador. Tente outra.'); }); }} />
+                      {look.image && look.bg !== 'image' ? <button type="button" className="absolute inset-0" aria-label="Usar minha imagem" onClick={(e) => { e.preventDefault(); setShellBg('image'); }} /> : null}
+                      {look.bg === b.id && <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="h-3 w-3" /></span>}
+                    </label>
+                  );
                   const prev = b.id === 'auto' ? (look.season ? 'season' : 'mesh') : b.id;
                   return (
                     <button key={b.id} type="button" disabled={off} onClick={() => setShellBg(b.id)} className="group relative overflow-hidden rounded-xl border border-border p-2 text-left transition-colors hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50">
@@ -231,6 +241,32 @@ export function AppearancePersonalizationDialog({ open, onOpenChange }: { open: 
                   ))}
                 </div>
               )}
+            </div>
+            <div>
+              <Label className="text-sm font-medium">Intensidade do fundo</Label>
+              <p className="mt-1 text-xs text-muted-foreground">Mais cor atrás do vidro: ajuda a enxergar os elementos nos temas claros.</p>
+              <div className="mt-2 flex gap-2">{([[1, 'Suave'], [2, 'Média'], [3, 'Forte']] as const).map(([n, l]) => <button key={n} type="button" className="ui-chip flex-1" aria-pressed={look.intensity === n} onClick={() => setShellIntensity(n)}>{l}</button>)}</div>
+            </div>
+            <div>
+              <Label className="text-sm font-medium">Decorações</Label>
+              <p className="mt-1 text-xs text-muted-foreground">Somam-se ao fundo escolhido. Ligue quantas quiser.</p>
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {SHELL_DECOS.map((d) => {
+                  const on = look.deco.includes(d.id);
+                  return (
+                    <button key={d.id} type="button" aria-pressed={on} onClick={() => setShellDeco(on ? look.deco.filter((x) => x !== d.id) : [...look.deco, d.id])} className={`relative overflow-hidden rounded-xl border p-2 text-left transition-colors ${on ? 'border-primary' : 'border-border hover:border-primary/50'}`}>
+                      <div className="sb sb-prev sb-mesh">
+                        {d.id === 'beams' && <div className="sbd sbd-beams"><i /><i /><i /></div>}
+                        {d.id === 'shapes' && <div className="sbd sbd-shapes"><i className="sbs sbs0" /><i className="sbs sbs2" /><i className="sbs sbs3" /><i className="sbs sbs5" /></div>}
+                        {d.id === 'lights' && <div className="sbd sbd-lights"><svg viewBox="0 0 1600 60" preserveAspectRatio="none"><path d="M0 8 Q100 46 200 8 T400 8 T600 8 T800 8 T1000 8 T1200 8 T1400 8 T1600 8" /></svg><i className="sbl sbl-a" /><i className="sbl sbl-b" /></div>}
+                      </div>
+                      <span className="mt-2 block text-xs font-medium leading-tight">{d.name}</span>
+                      <span className="block text-[11px] leading-tight text-muted-foreground">{d.hint}</span>
+                      {on && <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="h-3 w-3" /></span>}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </TabsContent>
         </Tabs>

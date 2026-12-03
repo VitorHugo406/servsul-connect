@@ -10,18 +10,26 @@ const TINT: Record<string, string> = { aniversario: '#ffcf3f', natal: '#e03344',
 
 export function ShellBackdrop() {
   const look = useShellLook();
-  const { effective, season, seasonNav, photo } = look;
+  const { effective, season, seasonNav, photo, deco, intensity, image } = look;
   const th = season ? SEASONS[season] : null;
 
   useEffect(() => {
     const h = document.documentElement;
     h.dataset.shellBg = effective;
+    h.dataset.shellInt = String(intensity);
     if (season && seasonNav) { h.dataset.season = season; h.style.setProperty('--season-bar', th?.bar || 'none'); h.style.setProperty('--season-tint', TINT[season] || '#888'); }
     else { delete h.dataset.season; h.style.removeProperty('--season-bar'); h.style.removeProperty('--season-tint'); }
-    return () => { delete h.dataset.shellBg; delete h.dataset.season; h.style.removeProperty('--season-bar'); };
-  }, [effective, season, seasonNav, th]);
+    return () => { delete h.dataset.shellInt; delete h.dataset.shellBg; delete h.dataset.season; h.style.removeProperty('--season-bar'); };
+  }, [effective, season, seasonNav, th, intensity]);
 
-  if (effective === 'plain') return null;
+  const decos = (
+    <>
+      {deco.includes('beams') && <div className="sbd sbd-beams"><i /><i /><i /><i /></div>}
+      {deco.includes('shapes') && <div className="sbd sbd-shapes">{Array.from({ length: 12 }, (_, i) => <i key={i} className={`sbs sbs${i}`} />)}</div>}
+      {deco.includes('lights') && <div className="sbd sbd-lights"><svg viewBox="0 0 1600 60" preserveAspectRatio="none"><path d="M0 8 Q100 46 200 8 T400 8 T600 8 T800 8 T1000 8 T1200 8 T1400 8 T1600 8" /></svg><i className="sbl sbl-a" /><i className="sbl sbl-b" /></div>}
+    </>
+  );
+  if (effective === 'plain') return deco.length ? <div className="sb sb-plain" aria-hidden="true">{decos}</div> : null;
   return (
     <div className={`sb sb-${effective}${effective === 'season' && season ? ' sb-s-' + season : ''}`} aria-hidden="true"
       style={effective === 'season' && th ? { ['--sb-glow' as string]: th.glow, ['--sb-c1' as string]: th.colors[0], ['--sb-c2' as string]: th.colors[1] || th.colors[0] } : undefined}>
@@ -34,7 +42,10 @@ export function ShellBackdrop() {
         </svg>
       )}
       {effective === 'photo' && <i className="sb-ph" style={{ backgroundImage: `url(/covers/corp-${photo}.webp)` }} />}
+      {effective === 'image' && image && <i className="sb-ph" style={{ backgroundImage: `url(${image})` }} />}
+      <i className="sb-tint" />
       {effective === 'season' && th && <><i className="sb-sg" /><Snowfall subtle kind={th.home.kind} count={Math.round(th.home.count * 1.6)} colors={th.colors} className="sb-snow" /></>}
+      {decos}
     </div>
   );
 }
