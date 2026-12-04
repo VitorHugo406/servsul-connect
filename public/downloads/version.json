@@ -1,1 +1,5 @@
-{ "version": "2.2.4", "required": false, "notes": "Novos ícones temáticos do app: Natal, Ano Novo, Carnaval, Dia das Mães, Namorados, Halloween e aniversário." }
+{
+  "version": "2.2.5",
+  "required": false,
+  "notes": "Novos ícones temáticos do app: Páscoa, Festa Junina e Dia das Crianças."
+}
