@@ -489,3 +489,8 @@ html.dark .tdx .tdx-dep-list li.pend > em, .tdx.tdx-glass .tdx-dep-list li.pend 
 .tdx .tdx-dep-list li.done .tdx-dep-t { text-decoration: line-through; color: hsl(var(--muted-foreground)); font-weight: 400; }
 .tdx .tdx-dep-list li > button { flex-shrink: 0; opacity: .6; }
 .tdx .tdx-dep-list li > button:hover { opacity: 1; }
+
+/* Open card: the scroll area's inner table must never grow past the panel (long dependency titles pushed the boxes off the right edge) */
+.tdx .tdx-canvas [data-radix-scroll-area-viewport] > div { display: block !important; min-width: 0 !important; width: 100%; }
+.tdx .tdx-main, .tdx .tdx-col, .tdx .tdx-aside, .tdx .tdx-aside > div, .tdx .tdx-deps, .tdx .tdx-dep-body, .tdx .tdx-dep-body > div, .tdx .tdx-dep-list { min-width: 0; max-width: 100%; }
+.tdx .tdx-deps .tdx-tog { min-width: 0; }
