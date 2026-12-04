@@ -160,3 +160,12 @@ html body .chat-thread[data-bubble] .chat-bubble-outgoing:has(.ewvon-callcard) .
 
 /* Comunicados (system sender): every corner equal, no 'who typed' corner */
 .chat-bubble.chat-bubble-sys { border-radius: 20px !important; }
+
+/* Call cards (any bubble, own or not): fixed neutral pair so the text never matches the bubble colour */
+html body .chat-thread :is(.chat-bubble, .chat-bubble-incoming, .chat-bubble-outgoing):has(.ewvon-callcard) { background: #eceef2 !important; border-color: rgba(0,0,0,.06) !important; color: #1f2329 !important; }
+html body .chat-thread :is(.chat-bubble, .chat-bubble-incoming, .chat-bubble-outgoing):has(.ewvon-callcard) :is(.ewvon-callcard, .ewvon-callcard-tx b, .ewvon-callcard-tx span, .chat-message-meta, .chat-message-meta *) { color: #1f2329 !important; }
+html body .chat-thread :is(.chat-bubble, .chat-bubble-incoming, .chat-bubble-outgoing):has(.ewvon-callcard) .ewvon-callcard-tx small { color: #5b616b !important; }
+html.dark body .chat-thread :is(.chat-bubble, .chat-bubble-incoming, .chat-bubble-outgoing):has(.ewvon-callcard) { background: #2a2e36 !important; border-color: rgba(255,255,255,.08) !important; color: #f1f3f5 !important; }
+html.dark body .chat-thread :is(.chat-bubble, .chat-bubble-incoming, .chat-bubble-outgoing):has(.ewvon-callcard) :is(.ewvon-callcard, .ewvon-callcard-tx b, .ewvon-callcard-tx span, .chat-message-meta, .chat-message-meta *) { color: #f1f3f5 !important; }
+html.dark body .chat-thread :is(.chat-bubble, .chat-bubble-incoming, .chat-bubble-outgoing):has(.ewvon-callcard) .ewvon-callcard-tx small { color: #aab0ba !important; }
+html body .chat-thread .ewvon-callcard.is-missed .ewvon-callcard-tx b { color: #e5484d !important; }
