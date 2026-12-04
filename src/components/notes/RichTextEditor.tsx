@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils';
 import { NoteMentionPicker, MentionFormat, MentionResult, buildMentionHtml } from './NoteMentionPicker';
 import { UserPreviewDialog } from '@/components/user/UserPreviewDialog';
 import { appPrompt } from '@/lib/appDialog';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 interface RichTextEditorProps {
   value: string;
@@ -55,6 +57,19 @@ export function RichTextEditor({ value, onChange, onImmediateSave, readOnly, cla
   const [previewUserId, setPreviewUserId] = useState<string | null>(null);
   const navigate = useNavigate();
 
+  // Task mention: open its mural + the card only when this person can see both (RLS decides); otherwise stay here.
+  const openTaskMention = async (taskId: string) => {
+    const denied = () => toast.error('Você não tem acesso a este mural e tarefa.');
+    try {
+      const { data: task } = await supabase.from('tasks').select('id, board_id').eq('id', taskId).maybeSingle();
+      if (!task?.board_id) return denied();
+      const { data: board } = await supabase.from('task_boards').select('id, name').eq('id', task.board_id).maybeSingle();
+      if (!board) return denied();
+      const slug = board.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      navigate(`/tarefas/${slug}-${board.id}?abrir=${task.id}`);
+    } catch { denied(); }
+  };
+
   // Intercept clicks on mentions to navigate inside the app
   const handleClick = (e: React.MouseEvent) => {
     const target = (e.target as HTMLElement).closest('a[data-mention]') as HTMLAnchorElement | null;
@@ -65,7 +80,7 @@ export function RichTextEditor({ value, onChange, onImmediateSave, readOnly, cla
     const id = target.getAttribute('data-mention-id');
     if (!id) return;
     if (type === 'task') {
-      navigate(`/?section=tasks&task=${id}`);
+      void openTaskMention(id);
     } else if (type === 'meeting') {
       navigate(`/?section=calendar&event=${id}`);
     } else if (type === 'user') {
