@@ -54,7 +54,9 @@ self.addEventListener('fetch', (event) => {
   if (
     url.pathname.includes('/rest/') ||
     url.pathname.includes('/auth/') ||
-    url.pathname.includes('/functions/')
+    url.pathname.includes('/functions/') ||
+    url.pathname.startsWith('/agenda/') ||
+    url.pathname.startsWith('/api/')
   ) return;
 
   // Always try the network first for the app shell and versioned Vite bundles,

@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
-const API = 'https://scslfueixmuolkmgdslk.supabase.co/functions/v1/cards-in';
+const API = 'https://ewvon.com/api/cards';
 function Shell({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
   useEffect(() => { document.title = `${title} | ewvon`; }, [title]);
   return (

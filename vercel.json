@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/agenda/:t",
+      "destination": "https://scslfueixmuolkmgdslk.supabase.co/functions/v1/ical?t=:t"
+    },
+    {
+      "source": "/api/cards",
+      "destination": "https://scslfueixmuolkmgdslk.supabase.co/functions/v1/cards-in"
+    },
+    {
       "source": "/:path*",
       "destination": "/index.html"
     }

@@ -44,3 +44,8 @@ html.dark .cm-ev { background: rgb(0 0 0 / .32); border-color: rgb(255 255 255 /
 .ewvon-calendar-shell .cm-rb { width: 32px; }
 .ewvon-calendar-shell .cm-pill { padding: 0 14px; }
 .ewvon-calendar-shell :is(.cm-rb, .cm-pill):hover { background: hsl(var(--muted)); }
+
+/* Dia selecionado bem visível (o anel antigo era um box-shadow que o estilo global de botões zera). */
+.ewvon-calendar-shell .cm-day.sel { outline: 2px solid hsl(var(--primary)) !important; outline-offset: -2px; background: color-mix(in srgb, hsl(var(--primary)) 16%, transparent) !important; }
+.ewvon-calendar-shell .cm-day.sel .cm-num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border: 0; }
+.ewvon-calendar-shell .cm-day.today.sel { background: #f5ecd8 !important; }

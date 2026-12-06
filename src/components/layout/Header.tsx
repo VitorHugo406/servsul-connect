@@ -101,6 +101,7 @@ export function Header({ title, subtitle, activeSection = 'home', hideNotificati
             </button>
             <GlobalSearch open={showSectionSearch} onOpenChange={setShowSectionSearch} sections={visibleSections} onSection={(id) => onNavigateToSection?.(id)} />
           </div>
+          <div id="ewvon-header-slot" className="ewvon-hdr-acts flex items-center gap-1.5 empty:hidden" />
           {title === 'Avisos Gerais' && canCreateAnnouncement && <Button onClick={openNewAnnouncement} size="sm" className="h-9 gap-1.5 rounded-full px-3"><Plus className="h-4 w-4" /><span className="hidden sm:inline">Novo Aviso</span></Button>}
           {title === 'Início' && <SystemShortcutBar onManage={() => onNavigateToSection?.('shortcuts')} />}
           {showOrbsButton && <Button variant="outline" size="sm" className="hidden gap-1.5 rounded-full md:flex" asChild><a href="https://sync-synergy-flow.vercel.app/" target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />Orbs</a></Button>}

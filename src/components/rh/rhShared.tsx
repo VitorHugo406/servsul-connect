@@ -1,6 +1,7 @@
 // Shared bits of the RH screens (design-kit dk- classes, theme tokens): people of the company (including me),
 // avatars, dates and the "is this person a manager" check (is_people_manager, migration 20261121010000).
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActiveUsers } from '@/hooks/useDirectMessages';
@@ -41,6 +42,14 @@ export function Av({ p, size = 32 }: { p?: Person | null; size?: number }) {
 
 /** Ações de uma área do RH. Sem título (owner 03/12/2026: nenhuma aba tem cabeçalho); `title` fica só para leitores de tela. */
 export function RhHead({ title, lead, children }: { title: string; desc?: string; lead?: ReactNode; children?: ReactNode }) {
+  // Ações da aba vão para a barra superior (como "Novo Aviso"), sem abrir um vão na página.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setSlot(document.getElementById('ewvon-header-slot')); }, []);
+  if (slot && children) {
+    const acts = createPortal(<>{children}</>, slot);
+    if (!lead) return <><h2 className="sr-only">{title}</h2>{acts}</>;
+    return <><div className="rh-head rh-head-acts rh-head-lead"><h2 className="sr-only">{title}</h2>{lead}</div>{acts}</>;
+  }
   if (!children && !lead) return <h2 className="sr-only">{title}</h2>;
   return <div className={'rh-head rh-head-acts' + (lead ? ' rh-head-lead' : '')}><h2 className="sr-only">{title}</h2>{lead}<div className="rh-acts">{children}</div></div>;
 }

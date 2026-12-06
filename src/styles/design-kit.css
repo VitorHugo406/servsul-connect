@@ -292,3 +292,5 @@
 .dk-pg .rh-head.rh-head-acts.rh-head-lead{justify-content:space-between;align-items:flex-end}.dk-pg .rh-head-lead>.dk-tb{margin:0;border-bottom:0;flex:1;min-width:0}
 html .ewvon-main .rh-side,html .ewvon-main .rh-body{background:hsl(var(--card-solid,var(--card)) / .38);border-color:hsl(0 0% 100% / .14)}html:not(.dark) .ewvon-main .rh-side,html:not(.dark) .ewvon-main .rh-body{background:hsl(var(--card-solid,var(--card)) / .55);border-color:hsl(0 0% 100% / .6)}
 .rh-shell.rh-shell-wide{grid-template-columns:288px minmax(0,1fr)}@media (max-width:900px){.rh-shell.rh-shell-wide{grid-template-columns:1fr}}
+.dk-pg .rh-cal button.sel{background:hsl(var(--primary))!important;color:hsl(var(--primary-foreground))!important;font-weight:700}
+.dk-pg .rh-cal button.sel.td{outline:2px solid hsl(var(--primary)/.35);outline-offset:2px}

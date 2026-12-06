@@ -11,7 +11,8 @@ import { Sel } from '@/components/ui/Sel';
 import { appConfirm } from '@/lib/appDialog';
 
 const db = supabase as any;
-const FN = 'https://scslfueixmuolkmgdslk.supabase.co/functions/v1/cards-in';
+// Public address on ewvon.com (vercel.json rewrite to the cards-in function); never show the database address.
+const FN = 'https://ewvon.com/api/cards';
 type Key = { id: string; token: string; enabled: boolean; column_id: string | null; uses: number; last_at: string | null; scope?: string };
 
 export function InboundKeySection({ boardId, canManage, columns }: { boardId: string; canManage: boolean; columns: { id: string; title: string }[] }) {

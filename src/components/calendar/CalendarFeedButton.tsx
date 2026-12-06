@@ -11,7 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { appConfirm } from '@/lib/appDialog';
 
-const FN = 'https://scslfueixmuolkmgdslk.supabase.co/functions/v1/ical';
+// Served through ewvon.com (vercel.json rewrite) so the link never shows the database address.
+const FN = 'https://ewvon.com/agenda';
 
 export function CalendarFeedButton({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
@@ -24,7 +25,7 @@ export function CalendarFeedButton({ className }: { className?: string }) {
     if (error || !data) { toast.error('Não foi possível gerar o link da agenda.'); return; }
     setToken(data as string); if (regen) toast.success('Novo link gerado. O antigo parou de funcionar.');
   };
-  const url = token ? `${FN}?t=${token}` : '';
+  const url = token ? `${FN}/${token}` : '';
   const webcal = url.replace(/^https:/, 'webcal:');
   const google = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`;
   return (
