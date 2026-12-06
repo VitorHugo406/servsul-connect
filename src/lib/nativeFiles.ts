@@ -5,6 +5,7 @@
 // "Content-Disposition: attachment" (DownloadManager saves it in Downloads and notifies), and a file that only exists
 // in this device's cache is handed to the native `saveFile` bridge (APK 2.2.3+).
 import { supabase } from '@/integrations/supabase/client';
+import { maskUrl } from '@/lib/maskUrl';
 
 type Native = { saveFile?: (name: string, mime: string, b64: string) => void };
 const nat = (): Native | null => (typeof window !== 'undefined' ? ((window as unknown as { EwvonNative?: Native }).EwvonNative ?? null) : null);
@@ -16,7 +17,7 @@ const toast = (m: string) => window.dispatchEvent(new CustomEvent('ew:toast', { 
 export function nativeDownloadUrl(url: string) {
   const f = document.createElement('iframe');
   f.style.display = 'none';
-  f.src = url;
+  f.src = maskUrl(url);
   document.body.appendChild(f);
   window.setTimeout(() => f.remove(), 60_000);
   toast('Baixando… o arquivo vai para Downloads');

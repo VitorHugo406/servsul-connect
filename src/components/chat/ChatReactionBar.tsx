@@ -104,8 +104,18 @@ function useLeaving(reactions: Chip[]) {
   return leaving.filter((l) => !reactions.some((r) => r.emoji === l.emoji));
 }
 
+/** Like WhatsApp: at most REACTION_LIMIT chips (most used first, original order on ties), then "+N" that shows them all. */
+export const REACTION_LIMIT = 4;
+export function limitReactions<T extends { count: number }>(list: T[], all: boolean): { shown: T[]; hidden: number } {
+  const sorted = list.map((r, i) => ({ r, i })).sort((a, b) => b.r.count - a.r.count || a.i - b.i).map((x) => x.r);
+  if (all || sorted.length <= REACTION_LIMIT + 1) return { shown: sorted, hidden: 0 };
+  return { shown: sorted.slice(0, REACTION_LIMIT), hidden: sorted.length - REACTION_LIMIT };
+}
+
 export function ChatReactionBar({ reactions, isOwn, onToggle }: { reactions: { emoji: string; count: number; mine: boolean }[]; isOwn: boolean; onToggle: (emoji: string) => void }) {
   const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
+  const { shown, hidden } = limitReactions(reactions, all);
   const boom = useReactionBoom(reactions.map((r) => r.emoji));
   const leaving = useLeaving(reactions);
   const toggle = (emoji: string, origin: Element | null) => {
@@ -114,11 +124,13 @@ export function ChatReactionBar({ reactions, isOwn, onToggle }: { reactions: { e
   };
   return (
     <div className={cn('chat-reactions', isOwn && 'is-own')}>
-      {reactions.map((r) => (
+      {shown.map((r) => (
         <button key={r.emoji} type="button" className={cn('chat-reaction', r.mine && 'is-mine', boom.includes(r.emoji) && 'boom')} onClick={(e) => toggle(r.emoji, e.currentTarget)}>
           <span>{r.emoji}</span>{r.count > 1 ? <b>{r.count}</b> : null}
         </button>
       ))}
+      {hidden > 0 ? <button type="button" className="chat-reaction chat-reaction-more" onClick={() => setAll(true)} aria-label={`Ver mais ${hidden} reações`}>+{hidden}</button> : null}
+      {all && reactions.length > REACTION_LIMIT + 1 ? <button type="button" className="chat-reaction chat-reaction-more" onClick={() => setAll(false)} aria-label="Mostrar menos reações">−</button> : null}
       {leaving.map((r) => <span key={`l-${r.emoji}`} className="chat-reaction is-leaving" aria-hidden="true"><span>{r.emoji}</span></span>)}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild><button type="button" className="chat-reaction-add" aria-label="Reagir"><SmilePlus className="h-3.5 w-3.5" /></button></PopoverTrigger>

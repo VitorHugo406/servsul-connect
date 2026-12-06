@@ -50,3 +50,6 @@
 .chat-bubble:has(.stk-msg) { color: hsl(var(--foreground)) !important; }
 .chat-bubble:has(.stk-msg) :is(span, p, div, small):not(.stk-view, .stk-view *) { color: hsl(var(--muted-foreground)) !important; }
 .chat-photo { min-width: 160px; min-height: 120px; background: hsl(var(--muted)); }
+/* Reactions like WhatsApp: at most 4 chips + "+N"; all of them wrap inside the bubble column, never past it */
+.chat-reactions { max-width: 100%; min-width: 0; }
+.chat-reaction-more { font-size: 12px !important; font-weight: 700; color: hsl(var(--muted-foreground)); min-width: 30px; justify-content: center; }

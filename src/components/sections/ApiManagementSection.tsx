@@ -154,7 +154,7 @@ export function ApiManagementSection() {
         setNewCredentials({
           id,
           name: integrations.find(i => i.id === id)?.name || '',
-          base_url: result.data.base_url,
+          base_url: 'https://ewvon.com/api/integracoes',
           api_key: result.data.api_key,
           api_token: result.data.api_token,
           is_active: true,
@@ -398,7 +398,7 @@ export function ApiManagementSection() {
             <p className="mt-2 font-medium">Filtros disponíveis (query params):</p>
             <p className="font-mono">?start_date=2024-01-01&end_date=2024-12-31&status=completed</p>
             <p className="mt-2 font-medium">Agenda de salas (horário de São Paulo):</p>
-            <p className="break-all font-mono">{SUPABASE_URL}/functions/v1/api-integrations/meeting-rooms?date=2026-11-02</p>
+            <p className="break-all font-mono">https://ewvon.com/api/integracoes/meeting-rooms?date=2026-11-02</p>
             <p>Sem date, a consulta usa o dia atual. free_slots respeita o horário de funcionamento; bookings inclui organizador e participantes. occupied_now indica a ocupação atual apenas ao consultar hoje.</p>
           </div>
         </CardContent>

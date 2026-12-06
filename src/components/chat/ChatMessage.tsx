@@ -1,7 +1,7 @@
 import { PdfPreview, isPdfName } from '@/components/common/PdfPreview';
 import { useMentionPeople } from '@/components/chat/mentions';
 import { reactionBurst } from '@/lib/reactionFx';
-import { useReactionBoom } from './ChatReactionBar';
+import { useReactionBoom, limitReactions, REACTION_LIMIT } from './ChatReactionBar';
 import { parseCall, CallMessageCard } from '@/components/video/VideoCallHost';
 import { parseDeletion, DeletionRequestCard } from '@/components/common/DeletionRequestCard';
 import { PollCard, parsePoll } from './extras/ChatPoll';
@@ -125,6 +125,7 @@ function ChatMessageBase({ message, onReply, reactions, onToggleReaction, onScro
   };
 
   const boom = useReactionBoom((reactions || []).map(r => r.emoji));
+  const [rxAll, setRxAll] = useState(false);
   const isOwn = message.author_id === profile?.id;
   const author = isOwn ? { ...message.author, ...profile } : message.author;
   const getInitials = (name: string) => name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase();
@@ -235,9 +236,10 @@ function ChatMessageBase({ message, onReply, reactions, onToggleReaction, onScro
         </div>
 
         {reactions && reactions.length > 0 && <div className={cn('chat-reactions relative z-10 flex max-w-full flex-wrap gap-1 mt-1', isOwn && 'is-own justify-end')}>
-          {reactions.map(r => <Popover key={r.emoji}><PopoverTrigger asChild><button type="button" className={cn('chat-reaction', r.reactedByMe && 'is-mine', boom.includes(r.emoji) && 'boom')}><span>{r.emoji}</span>{r.count > 1 ? <b>{r.count}</b> : null}</button></PopoverTrigger>
+          {limitReactions(reactions, rxAll).shown.map(r => <Popover key={r.emoji}><PopoverTrigger asChild><button type="button" className={cn('chat-reaction', r.reactedByMe && 'is-mine', boom.includes(r.emoji) && 'boom')}><span>{r.emoji}</span>{r.count > 1 ? <b>{r.count}</b> : null}</button></PopoverTrigger>
             <PopoverContent align={isOwn ? 'end' : 'start'} sideOffset={6} className="z-[500] w-64 p-2" onOpenAutoFocus={(e) => e.preventDefault()}><div className="flex items-center justify-between gap-2"><span className="text-xs font-medium text-foreground">{r.emoji} · {r.count}</span><button type="button" onClick={() => onToggleReaction?.(message.id, r.emoji)} className="text-xs text-primary hover:text-primary/80">{r.reactedByMe ? 'Remover' : 'Reagir'}</button></div><div className="mt-2 max-h-44 space-y-1 overflow-auto">{(r.reactors || []).length === 0 ? <p className="text-xs text-muted-foreground">Sem detalhes.</p> : (r.reactors || []).map(u => { const name = u.display_name || u.name || 'Usuário'; return <div key={u.id} className="flex items-center gap-2"><Avatar className="h-5 w-5"><AvatarImage src={u.avatar_url || ''} alt={name} /><AvatarFallback className="text-[10px]">{name[0]}</AvatarFallback></Avatar><span className="truncate text-xs text-foreground">{name}</span></div>; })}</div></PopoverContent>
           </Popover>)}
+          {(() => { const h = limitReactions(reactions, rxAll).hidden; return h > 0 ? <button type="button" className="chat-reaction chat-reaction-more" onClick={() => setRxAll(true)} aria-label={`Ver mais ${h} reações`}>+{h}</button> : rxAll && reactions.length > REACTION_LIMIT + 1 ? <button type="button" className="chat-reaction chat-reaction-more" onClick={() => setRxAll(false)} aria-label="Mostrar menos reações">−</button> : null; })()}
         </div>}
       </div>
     </div>

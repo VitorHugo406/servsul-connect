@@ -5,6 +5,7 @@ import { useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock, ShieldAlert } from 'lucide-react';
 import { SUPABASE_URL } from '@/integrations/supabase/client';
+import { maskUrl } from '@/lib/maskUrl';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 
@@ -14,12 +15,14 @@ function parse(u: string): Parsed {
   try {
     const url = new URL(decodeURIComponent(escape(atob(u.replace(/-/g, '+').replace(/_/g, '/')))));
     // Only files of the private exports bucket of this project (never an open redirect).
-    if (url.origin !== SUPABASE_URL || !url.pathname.startsWith('/storage/v1/object/sign/company-exports/')) return { state: 'invalid' };
+    const direct = url.origin === SUPABASE_URL && url.pathname.startsWith('/storage/v1/object/sign/company-exports/');
+    const proxied = /^https:\/\/(www\.)?ewvon\.com$/.test(url.origin) && url.pathname.startsWith('/arquivos/object/sign/company-exports/');
+    if (!direct && !proxied) return { state: 'invalid' };
     const token = url.searchParams.get('token') || '';
     const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     const expires = new Date(Number(payload.exp) * 1000);
     if (!Number.isFinite(expires.getTime())) return { state: 'invalid' };
-    return { state: expires.getTime() > Date.now() ? 'ok' : 'expired', url: url.toString(), expires };
+    return { state: expires.getTime() > Date.now() ? 'ok' : 'expired', url: maskUrl(url.toString()) as string, expires };
   } catch { return { state: 'invalid' }; }
 }
 

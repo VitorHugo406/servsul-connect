@@ -9,6 +9,18 @@
       "destination": "https://scslfueixmuolkmgdslk.supabase.co/functions/v1/cards-in"
     },
     {
+      "source": "/api/integracoes",
+      "destination": "https://scslfueixmuolkmgdslk.supabase.co/functions/v1/api-integrations"
+    },
+    {
+      "source": "/api/integracoes/:path*",
+      "destination": "https://scslfueixmuolkmgdslk.supabase.co/functions/v1/api-integrations/:path*"
+    },
+    {
+      "source": "/arquivos/:path*",
+      "destination": "https://scslfueixmuolkmgdslk.supabase.co/storage/v1/:path*"
+    },
+    {
       "source": "/:path*",
       "destination": "/index.html"
     }

@@ -357,8 +357,9 @@ html[data-surface="solid"] :is([data-ui="dialog"][data-side], [data-ui="sheet"][
 html[data-surface="solid"]:not(.dark) .ewvon-main { --dkx-bg-f6f7f9: hsl(var(--muted-solid)); }
 
 /* Ações das abas (RH) levadas para a barra superior, no lugar do botão "Novo Aviso". */
-.ewvon-hdr-acts .dk-btn{height:36px;padding:0 12px;border-radius:10px;border:1px solid hsl(var(--border));background:hsl(var(--card-solid,var(--card)));color:hsl(var(--foreground));font:inherit;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;box-shadow:none}
+.ewvon-hdr-acts .dk-btn{height:36px;padding:0 14px;border-radius:999px!important;border:1px solid hsl(var(--border));background:hsl(var(--card-solid,var(--card)));color:hsl(var(--foreground));font:inherit;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;box-shadow:none}
 .ewvon-hdr-acts .dk-btn:hover{background:hsl(var(--muted))}
 .ewvon-hdr-acts .dk-btn.pri{background:hsl(var(--primary));border-color:hsl(var(--primary));color:hsl(var(--primary-foreground))}
 .ewvon-hdr-acts .dk-btn.pri:hover{background:hsl(var(--primary)/.88)}
 .ewvon-hdr-acts .dk-btn svg{width:16px;height:16px}
+.ewvon-hdr-acts button,.ewvon-hdr-acts .ui-btn{border-radius:999px!important}

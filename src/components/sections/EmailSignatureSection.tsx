@@ -16,6 +16,7 @@ import { Sel } from '@/components/ui/Sel';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { BANNER_W, bannerAssets, bannerHeight, bannerHtml, bannerLinksHtml, drawBanner, isBannerStyle, sliceBanner, type BannerLink } from '@/lib/signatureBanner';
+import { maskForExport } from '@/lib/maskUrl';
 import { DEFAULT_SIG, SIG_FONTS, SIG_LAYOUTS, SIG_SHAPES, SIG_STYLES, SIG_STYLE_CATS, hasCta, companyLogoPublicUrl, copyRich, fullConfig, renderSignature, signatureText, toHex,
   type SigConfig, type SigPerson, type SigTemplate } from '@/lib/emailSignature';
 
@@ -170,7 +171,7 @@ export function MySignaturePanel() {
     setSaving(false);
     if (error) toast.error('Não foi possível salvar sua assinatura.'); else toast.success('Assinatura salva.');
   };
-  const out = isBanner ? bHtml : html;
+  const out = maskForExport(isBanner ? bHtml : html);
   const copy = async () => {
     if (!out) { toast.info('Preparando a imagem da assinatura. Tente de novo em instantes.'); return; }
     const ok = await copyRich(out, signatureText(cfg, person)); if (ok) toast.success('Assinatura copiada. Cole nas configurações de assinatura do seu e-mail.'); else toast.error('Não foi possível copiar. Use "Copiar código".');

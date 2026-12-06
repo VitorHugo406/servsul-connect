@@ -743,3 +743,5 @@ html body .ew .ewx-ment::-webkit-scrollbar-thumb { background: color-mix(in srgb
 .ew .ewx-delgrp { margin-top: 18px; border-radius: 16px; padding: 13px 16px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #e5484d; color: #fff; }
 .ew .ewx-delgrp svg { width: 18px; height: 18px; }
 .ew .ewx-delgrp + .ewx-close { margin-top: 10px; }
+/* Reactions like WhatsApp: 4 chips + "+N" (tap shows all, wrapping inside the bubble width) */
+.ew .rx .rx-more { font-size: 12px; font-weight: 700; color: var(--tx2, var(--tx)); min-width: 30px; justify-content: center; }

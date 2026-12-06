@@ -5,6 +5,7 @@ import "./lib/demo/bootDemo";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import { installNativeDownloadGuard } from "./lib/nativeFiles";
+import { installUrlMask } from "./lib/maskUrl";
 import { stashInviteParam } from "./lib/groupInvite";
 import "./index.css";
 import "./brand-bootstrap.css";
@@ -53,6 +54,7 @@ function roundFavicon(){const link=document.querySelector("link[rel~='icon']") a
 roundFavicon();
 const root = document.getElementById('root');
 stashInviteParam();             // group invite survives the login screen
+installUrlMask();   // the database address never shows in links, downloads or copied text
 installNativeDownloadGuard();   // Android app: blob:/data: downloads crashed the app (APK <= 2.2.2)
 if (root) createRoot(root).render(<App />);
 if(document.readyState==='complete')void registerServiceWorker();else window.addEventListener('load',()=>void registerServiceWorker(),{once:true});

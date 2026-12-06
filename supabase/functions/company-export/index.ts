@@ -3,15 +3,19 @@
 //   POST { email?: boolean }              with the owner's login (JWT)  -> { url, expires_at, files, rows }
 //   POST { company_id, email: true }      with the billing cron secret  -> same, and the link is e-mailed to the owner
 // The ZIP is stored in the private bucket `company-exports`; the link is a signed URL valid for 7 days.
+// The e-mail points to the site page /baixar-dados (friendly message when the link has expired) instead of the raw storage URL,
+// and the storage address is always ewvon.com/arquivos/… (vercel.json rewrite): the database address is never shown.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { zipSync, strToU8 } from 'npm:fflate@0.8.2';
 import { esc, layout, mailerConfigured, sendMail } from './mailer.ts';
 
 const SITE_URL = (Deno.env.get('SITE_URL') || 'https://ewvon.vercel.app').replace(/\/+$/, '');
+const PUBLIC = (u: string) => u.replace(/^https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\//, 'https://ewvon.com/arquivos/');
+const siteLink = (signedUrl: string) => `https://ewvon.com/baixar-dados?u=${btoa(PUBLIC(signedUrl)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false, autoRefreshToken: false } });
 const BUCKET = 'company-exports';
 const cors = (origin: string | null) => ({
-  'Access-Control-Allow-Origin': origin && (origin === SITE_URL || /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) ? origin : SITE_URL,
+  'Access-Control-Allow-Origin': origin && (origin === SITE_URL || /^https:\/\/(www\.)?ewvon\.com$/.test(origin) || /^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) ? origin : SITE_URL,
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   Vary: 'Origin',
@@ -166,12 +170,12 @@ Deno.serve(async (req) => {
         await sendMail({ to: ownerEmail, subject: `ewvon · Os dados da empresa ${comp.name} (ZIP)`, html: layout(`<div style="background:#fff;border-radius:18px;padding:28px;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#18181b">
           <h2 style="margin:0 0 10px;font-size:20px">Os dados da empresa ${esc(comp.name)}</h2>
           <p style="margin:0 0 14px;font-size:14px;color:#52525b">Preparamos um arquivo ZIP com todos os dados da empresa no ewvon: usuários, tarefas, mensagens, avisos, anotações, calendário e avaliações (planilhas .csv e registros completos em .json).</p>
-          <p style="margin:0 0 18px"><a href="${signed.signedUrl}" style="display:inline-block;background:#14264a;color:#fff;text-decoration:none;border-radius:10px;padding:12px 22px;font-size:14px;font-weight:600">Baixar os dados (ZIP)</a></p>
+          <p style="margin:0 0 18px"><a href="${siteLink(signed.signedUrl)}" style="display:inline-block;background:#14264a;color:#fff;text-decoration:none;border-radius:10px;padding:12px 22px;font-size:14px;font-weight:600">Baixar os dados (ZIP)</a></p>
           <p style="margin:0 0 8px;font-size:13px;color:#71717a">O link vale por 7 dias. Os dados são sensíveis e este e-mail foi enviado somente ao e-mail que criou a empresa: não encaminhe o link.</p>
           <p style="margin:0;font-size:13px;color:#71717a">Você também pode pedir um novo arquivo a qualquer momento ao entrar no ewvon com este e-mail.</p></div>`, 'Seus dados em ZIP') });
         mailed = true;
       } catch (e) { console.error('export mail', e); }
     }
-    return reply({ url: signed.signedUrl, expires_at: expires, rows: rowsTotal, emailed: mailed, notes });
+    return reply({ url: PUBLIC(signed.signedUrl), expires_at: expires, rows: rowsTotal, emailed: mailed, notes });
   } catch (e) { console.error('company-export', e); return reply({ error: 'Não foi possível gerar o arquivo agora. Tente novamente em instantes.' }, 500); }
 });

@@ -1620,6 +1620,7 @@ function Bubble({ m, sender, group, picking, onPick, onReact, onProfile, onImage
   const ref = useRef<HTMLDivElement>(null);
   const tm = useRef<number>();
   const [moreRx, setMoreRx] = useState(false);
+  const [rxAll, setRxAll] = useState(false);   // WhatsApp-like: 4 reactions + "+N", tap shows them all
   const gm = !m.me && !!sender && group;
   // Keep the reaction picker inside the screen (stickers side by side sit near the edges).
   useLayoutEffect(() => {
@@ -1647,7 +1648,8 @@ function Bubble({ m, sender, group, picking, onPick, onReact, onProfile, onImage
     g.dx = v; setDx(v);
   };
   const swEnd = () => { const g = sw.current; sw.current = null; if (g?.on && g.dx >= 56) onReply?.(); setDx(0); };
-  const rx = m.r.length ? <div className="rx" style={{ display: 'flex' }}>{m.r.map((e) => <span key={e} onClick={(ev) => { ev.stopPropagation(); onReact(e, ref.current); }}>{e}</span>)}</div> : <div className="rx" style={{ display: 'none' }} />;
+  const rxCut = !rxAll && m.r.length > 5;
+  const rx = m.r.length ? <div className="rx" style={{ display: 'flex' }}>{(rxCut ? m.r.slice(0, 4) : m.r).map((e) => <span key={e} onClick={(ev) => { ev.stopPropagation(); onReact(e, ref.current); }}>{e}</span>)}{rxCut ? <span className="rx-more" onClick={(ev) => { ev.stopPropagation(); setRxAll(true); }}>+{m.r.length - 4}</span> : rxAll && m.r.length > 5 ? <span className="rx-more" onClick={(ev) => { ev.stopPropagation(); setRxAll(false); }}>−</span> : null}</div> : <div className="rx" style={{ display: 'none' }} />;
   const tmh = <div className="tm">{m.h}{m.me ? <> · <Ticks pending={m.pending} read={read} /></> : null}</div>;
   const stk = parseSticker(m.t);
   const callRoom = parseCall(m.t);

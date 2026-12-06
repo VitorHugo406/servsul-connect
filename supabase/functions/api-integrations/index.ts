@@ -176,7 +176,7 @@ async function handleAdminCreateIntegration(req: Request, userId: string, compan
     details: `Integração "${name}" criada`,
   });
 
-  const baseUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/api-integrations`;
+  const baseUrl = "https://ewvon.com/api/integracoes";
 
   return jsonResponse({
     status: "success",
@@ -263,7 +263,7 @@ async function handleAdminRegenerate(integrationId: string, userId: string, comp
     details: "Credenciais regeneradas",
   });
 
-  const baseUrl = `${Deno.env.get("SUPABASE_URL")}/functions/v1/api-integrations`;
+  const baseUrl = "https://ewvon.com/api/integracoes";
 
   return jsonResponse({
     status: "success",
