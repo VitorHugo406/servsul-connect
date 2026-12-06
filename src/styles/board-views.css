@@ -238,3 +238,12 @@ html.dark .bvx-danger { color: #f87171; }
 .bvx-peek-r > i { width: 4px; height: 20px; border-radius: 3px; flex: none; }
 .bvx-peek-r .t { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .bvx-peek { animation: none; } }
+
+/* Lista: visible, thin and translucent HORIZONTAL scrollbar at the bottom of the table module (owner 06/12/2026).
+   The global rule in warroom.css hides every scrollbar; this class selector + !important wins over `*`. */
+.bvx-scroll.bvx-hs { scrollbar-width: thin !important; scrollbar-color: rgb(127 127 127 / .45) transparent !important; }
+.bvx-scroll.bvx-hs::-webkit-scrollbar { display: block !important; height: 10px !important; width: 0 !important; background: transparent !important; }
+.bvx-scroll.bvx-hs::-webkit-scrollbar-track { background: transparent !important; }
+.bvx-scroll.bvx-hs::-webkit-scrollbar-thumb { background: rgb(127 127 127 / .38) !important; border-radius: 999px !important; border: 2px solid transparent !important; background-clip: padding-box !important; }
+.bvx-scroll.bvx-hs::-webkit-scrollbar-thumb:hover { background: rgb(127 127 127 / .6) !important; background-clip: padding-box !important; }
+.bvx-scroll.bvx-hs::-webkit-scrollbar-corner { background: transparent !important; }

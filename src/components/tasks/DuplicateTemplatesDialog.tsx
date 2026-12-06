@@ -113,6 +113,9 @@ export function DuplicateTemplatesDialog({ open, onOpenChange, boardId, column, 
   const usesDates = tpls.some((t) => t.template_offset_days != null || t.template_start_offset_days != null);
   const dueOf = (t: Tpl) => (finalDate && t.template_offset_days != null ? at(addDays(finalDate, t.template_offset_days), 18) : null);
   const startOf = (t: Tpl) => (finalDate && t.template_start_offset_days != null ? at(addDays(finalDate, t.template_start_offset_days), 9) : null);
+  // Cards whose calculated deadline is already in the past (e.g. admission too close): warn before creating, so a
+  // legal step (ASO, eSocial, contract) is never silently born late.
+  const lateTpls = tpls.filter((t) => { const d = dueOf(t); return !!d && new Date(d).getTime() < Date.now(); });
   const hasOwn = tpls.some((t) => t.template_target_column && targets.some((c) => c.id === t.template_target_column));
   const colOf = (t: Tpl) => (own && hasOwn && t.template_target_column && targets.some((c) => c.id === t.template_target_column) ? t.template_target_column : target);
   const colName = (id: string) => targets.find((c) => c.id === id)?.title || '';
@@ -254,6 +257,11 @@ export function DuplicateTemplatesDialog({ open, onOpenChange, boardId, column, 
                   ) : baseInput}
                 </>
               ) : baseInput}
+              {lateTpls.length ? (
+                <div role="alert" className="rounded-[10px] border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+                  <b>{lateTpls.length === 1 ? '1 etapa já nasce com o prazo vencido' : `${lateTpls.length} etapas já nascem com o prazo vencido`}</b> com essa data: {lateTpls.slice(0, 4).map((t) => t.title).join(', ')}{lateTpls.length > 4 ? '…' : ''}. Faça essas etapas hoje ou ajuste a data — prazos legais (exame, contrato, eSocial) não podem ser perdidos.
+                </div>
+              ) : null}
             </section>
 
             <div className="grid gap-3 sm:grid-cols-2">

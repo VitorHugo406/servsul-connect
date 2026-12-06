@@ -114,7 +114,7 @@ function ListView({ tasks, cols, col, person, onOpen, done, late, labelsOf, user
           {onDeleteMany ? <button type="button" className="bvx-btn bvx-danger" disabled={bulkBusy || !editable.length} onClick={async () => { setBulkBusy(true); const ok = await onDeleteMany(editable.map((t) => t.id)); setBulkBusy(false); if (ok) setSel(new Set()); }}>Excluir</button> : null}
           <button type="button" className="bvx-btn bvx-ibtn" onClick={() => setSel(new Set())} aria-label="Limpar seleção" title="Limpar seleção"><X className="h-4 w-4" /></button>
         </div>) : null}
-      <div className="bvx-scroll">
+      <div className="bvx-scroll bvx-hs">
         <table className="bvx-tbl" style={{ minWidth: 1180 + cf.length * 150 }}>
           <thead><tr><th className="bvx-selh"><input type="checkbox" className="bvx-sel" checked={allOn} ref={(el) => { if (el) el.indeterminate = picked.length > 0 && !allOn; }} onChange={() => setSel(allOn ? new Set() : new Set(tasks.map((t) => t.id)))} aria-label="Selecionar todos" /></th><H k="title" w={320}>Nome do card</H><H k="status" w={170}>Status</H><H k="who" w={190}>Responsável</H><H k="due" w={130}>Prazo</H><H k="prio" w={120}>Prioridade</H><H w={200}>Etiquetas</H>{cf.map((f) => <H key={f.id} w={150}>{f.name}</H>)}</tr></thead>
           <tbody>

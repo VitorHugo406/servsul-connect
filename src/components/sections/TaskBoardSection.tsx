@@ -629,6 +629,15 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
   const [creating, setCreating] = useState(false);
   const [editingTask, setEditingTask] = useState<BoardTask | null>(null);
 
+  // people offered on a CARD (responsável, membros, aprovação): only the mural's members and its owner — never the
+  // whole company (owner 06/12/2026). People already on the card stay listed so they can be removed.
+  const cardUsers = useMemo(() => {
+    const ids = new Set<string>();
+    for (const m of members as { user_id?: string; profile_id?: string }[]) { if (m.user_id) ids.add(m.user_id); if (m.profile_id) ids.add(m.profile_id); }
+    if (board.owner_id) ids.add(board.owner_id);
+    const extra = new Set<string>([selectedTask?.assigned_to || '', ...(selectedTask ? getTaskAssignees(selectedTask.id).map(x => x.profile_id) : [])].filter(Boolean));
+    return allUsers.filter(u => ids.has(u.id) || ids.has((u as { user_id?: string }).user_id || '') || extra.has(u.id));
+  }, [allUsers, members, board.owner_id, selectedTask, getTaskAssignees]);
   const memberUserIds = new Set(members.map(m => m.user_id));
   const nonMembers = allUsers.filter(u => !memberUserIds.has(u.user_id));
 
@@ -1034,7 +1043,30 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
       }
     }
 
-    toast.success('Automação salva!');
+    // The column's automations also apply to the cards ALREADY in it (owner 06/12/2026), not only to new ones:
+    // cover, responsável (fills an empty one; otherwise the person becomes co-responsável, nobody is removed) and the
+    // automatic checklist (only on cards without a checklist). Templates and War Room-locked cards are skipped.
+    let applied = 0;
+    if (!autoTemplate) {
+      const cover = autoCover !== 'none' ? autoCover : null;
+      const who = autoAssign !== 'none' ? autoAssign : null;
+      for (const t of colTasks) {
+        if (t.is_template || warLocks.has(t.id)) continue;
+        let touched = false;
+        const up: Record<string, unknown> = {};
+        if (cover && t.cover_image !== cover) up.cover_image = cover;
+        if (who && !t.assigned_to) up.assigned_to = who;
+        if (Object.keys(up).length) { await updateTask(t.id, up as any); touched = true; }
+        if (who && t.assigned_to && t.assigned_to !== who && !getTaskAssignees(t.id).some(x => x.profile_id === who)) {
+          const { error: ae } = await supabase.from('task_assignees').insert({ task_id: t.id, profile_id: who });
+          if (!ae) touched = true;
+        }
+        const before = applied;
+        await applyColumnAutoSubtasksQuiet(t.id, showAutomation.id).then((ok) => { if (ok && applied === before) touched = true; });
+        if (touched) applied++;
+      }
+    }
+    toast.success(applied ? `Automação salva e aplicada em ${applied} card${applied === 1 ? '' : 's'} que já estavam na coluna.` : 'Automação salva!');
     setShowAutomation(null);
     refetchColumns();
     refetchTasks();
@@ -1101,6 +1133,24 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
     if (profile) {
       await logTaskActivity(task.id, profile.id, profile.display_name || profile.name, 'complete', 'marcou como concluída');
     }
+  };
+
+  /** Same as applyColumnAutoSubtasks without the notice; true when a checklist was added. */
+  const applyColumnAutoSubtasksQuiet = async (taskId: string, columnId: string): Promise<boolean> => {
+    try {
+      const { data: autoSubs } = await supabase.from('column_auto_subtasks').select('*').eq('column_id', columnId).order('group_title').order('position');
+      if (!autoSubs || autoSubs.length === 0) return false;
+      const { data: existing } = await supabase.from('task_subtasks').select('id').eq('task_id', taskId).limit(1);
+      if (existing && existing.length > 0) return false;
+      const groupMap = new Map<string, any[]>();
+      autoSubs.forEach((x: any) => { if (!groupMap.has(x.group_title)) groupMap.set(x.group_title, []); groupMap.get(x.group_title)!.push(x); });
+      let pos = 0;
+      for (const [title, items] of groupMap) {
+        const { data: group } = await supabase.from('subtask_groups').insert({ task_id: taskId, title, position: pos++ }).select().single();
+        if (group) await supabase.from('task_subtasks').insert(items.map((item: any, idx: number) => ({ task_id: taskId, title: item.title, position: idx, group_id: group.id })));
+      }
+      return true;
+    } catch { return false; }
   };
 
   const applyColumnAutoSubtasks = async (taskId: string, columnId: string) => {
@@ -2659,7 +2709,7 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
         boardMembers={members}
         getTaskAssignees={getTaskAssignees}
         onSetTaskAssignees={setTaskAssigneesDb}
-        allUsers={allUsers}
+        allUsers={cardUsers}
         glass={look.glassCard}
         onMoveColumn={(colId) => { if (selectedTask && selectedTask.status !== colId) { moveToColumn(selectedTask, colId); setSelectedTask({ ...selectedTask, status: colId }); } }}
       />
@@ -2950,7 +3000,7 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                         ))}
                       </SelectContent>
                     </Select>
-                    <p className="text-xs text-muted-foreground">Novos cards nesta coluna terão este responsável automaticamente</p>
+                    <p className="text-xs text-muted-foreground">Os cards desta coluna (os que já estão e os que entrarem) terão este responsável; quem já tem responsável ganha esta pessoa como co-responsável</p>
                   </div>
                   <div className="space-y-2">
                     <Label>Auto-capa padrão</Label>
@@ -2991,7 +3041,7 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
                         <img src={autoCover} alt="Auto-capa preview" className="w-full h-full object-cover" />
                       </div>
                     )}
-                    <p className="text-xs text-muted-foreground">Novos cards nesta coluna terão esta capa automaticamente</p>
+                    <p className="text-xs text-muted-foreground">Os cards desta coluna (os que já estão e os que entrarem) terão esta capa</p>
                   </div>
                 </>
               )}
