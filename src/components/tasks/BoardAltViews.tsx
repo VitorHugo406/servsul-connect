@@ -39,7 +39,7 @@ function Av({ p, id }: { p: P | null; id?: string | null }) {
 type Upd = Partial<Pick<T, 'priority' | 'due_date' | 'assigned_to'>> & { start_date?: string | null };
 type Acts = { onMove?: (t: T, colId: string) => void; onComplete?: (t: T) => void; onUpdate?: (t: T, u: Upd) => void | Promise<void>; onDeleteMany?: (ids: string[]) => Promise<boolean>; locked?: { has: (id: string) => boolean } };
 
-export function BoardAltView({ mode, tasks, columns, onOpen, labelsOf, onMove, onComplete, onUpdate, onDeleteMany, locked, boardName }: { mode: BoardViewMode; tasks: T[]; columns: C[]; onOpen: (t: T) => void; dark?: boolean; labelsOf?: (taskId: string) => L[]; boardName?: string } & Acts) {
+export function BoardAltView({ mode, tasks, columns, onOpen, labelsOf, coOf, onMove, onComplete, onUpdate, onDeleteMany, locked, boardName }: { mode: BoardViewMode; tasks: T[]; columns: C[]; onOpen: (t: T) => void; dark?: boolean; labelsOf?: (taskId: string) => L[]; coOf?: (taskId: string) => string[]; boardName?: string } & Acts) {
   const { users: others } = useActiveUsers(); const { profile } = useAuth();
   // include yourself, so you can take a card in the Lista (useActiveUsers leaves you out)
   const users = useMemo(() => (profile && !others.some((u) => u.id === profile.id) ? [...others, { id: profile.id, name: profile.name, display_name: profile.display_name, avatar_url: profile.avatar_url } as (typeof others)[number]] : others), [others, profile]);
@@ -55,7 +55,7 @@ export function BoardAltView({ mode, tasks, columns, onOpen, labelsOf, onMove, o
   const live = tasks.filter((t) => !t.is_archived);
   const isLocked = (t: T) => !!locked?.has(t.id);
   const ctx = { col, cols, person, onOpen, done, late, labelsOf: labelsOf || (() => []), users, isLocked, onMove, onComplete, onUpdate, onDeleteMany };
-  return <div className="bvx">{mode === 'list' ? <ListView tasks={live} {...ctx} boardName={boardName} /> : mode === 'timeline' ? <TimelineView tasks={live} cols={cols} person={person} onOpen={onOpen} done={done} late={late} isLocked={isLocked} onUpdate={onUpdate} Av={Av} />
+  return <div className="bvx">{mode === 'list' ? <ListView tasks={live} {...ctx} boardName={boardName} /> : mode === 'timeline' ? <TimelineView tasks={live} cols={cols} person={person} onOpen={onOpen} done={done} late={late} isLocked={isLocked} onUpdate={onUpdate} Av={Av} labelsOf={labelsOf} coOf={coOf} />
     : mode === 'insights' ? <InsightsView tasks={live} cols={cols} person={person} done={done} late={late} boardName={boardName || 'Mural'} Av={Av} />
     : mode === 'workload' ? <WorkloadView tasks={live} cols={cols} users={users} person={person} onOpen={onOpen} done={done} late={late} Av={Av} /> : <CalView tasks={live} {...ctx} />}</div>;
 }

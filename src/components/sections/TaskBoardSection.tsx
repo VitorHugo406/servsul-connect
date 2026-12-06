@@ -1744,7 +1744,7 @@ function BoardViewInner({ board, boards, onBack, onSelectBoard, onUpdateBoard, i
         )}
         </AnimatePresence>
         {showBoard && !isMobile && boardView !== 'board' ? (
-          <div className={cn('bvx-full relative z-[1] flex-1 overflow-hidden', lp.className.replace('kb-board', 'kb-alt'))} style={lp.style}><BoardAltView mode={boardView} boardName={board.name} tasks={filteredTasks as never} columns={columns as never} dark={isDarkBg} labelsOf={getTaskLabels as never}
+          <div className={cn('bvx-full relative z-[1] flex-1 overflow-hidden', lp.className.replace('kb-board', 'kb-alt'))} style={lp.style}><BoardAltView mode={boardView} boardName={board.name} tasks={filteredTasks as never} columns={columns as never} dark={isDarkBg} labelsOf={getTaskLabels as never} coOf={(id: string) => getTaskAssignees(id).map((a) => a.profile_id)}
             locked={warLocks}
             onDeleteMany={async (ids) => {
               if (!(await appConfirm({ title: `Excluir ${ids.length} card(s)?`, message: hasTrash ? 'Eles vão para a Lixeira do mural (em Arquivados) e podem ser restaurados por 30 dias.' : 'Esta ação não pode ser desfeita.', confirmText: 'Excluir', danger: true }))) return false;
