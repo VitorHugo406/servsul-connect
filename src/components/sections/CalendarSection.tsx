@@ -91,6 +91,13 @@ const EVENT_COLORS = ['#3B82F6', '#EF4444', '#10B981', '#F59E0B', '#8B5CF6', '#E
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 const WORK_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18];
 
+/** PostgREST `or` filter: cards where the person is responsável or co-responsável (task_assignees). */
+async function myTaskFilter(profileId: string): Promise<string> {
+  const { data } = await (supabase as any).from('task_assignees').select('task_id').eq('profile_id', profileId).limit(1000);
+  const ids = [...new Set(((data || []) as { task_id: string }[]).map((r) => r.task_id))];
+  return ids.length ? `assigned_to.eq.${profileId},id.in.(${ids.join(',')})` : `assigned_to.eq.${profileId}`;
+}
+
 export function CalendarSection() {
   const { plan: companyPlan } = useCompanyPlan();
   const videoAllowed = !!companyPlan && planHasFeature(companyPlan, 'video_calls');
@@ -202,16 +209,17 @@ export function CalendarSection() {
       const start = startOfMonth(subMonths(currentMonth, 1));
       const end = endOfMonth(addMonths(currentMonth, 1));
       
-      // Fetch tasks assigned to current user OR created by current user
-      const { data } = await supabase
+      // Only cards ASSIGNED to the person (responsável or co-responsável) — never cards they merely created
+      const orAssigned = await myTaskFilter(profile.id);
+      const { data } = await (supabase as any)
         .from('tasks')
-        .select('id, title, due_date, priority, task_number, status, completed_at, assigned_to, created_by')
+        .select('id, title, due_date, priority, task_number, status, completed_at, assigned_to, created_by, is_template, is_archived')
         .not('due_date', 'is', null)
         .gte('due_date', start.toISOString())
         .lte('due_date', end.toISOString())
-        .or(`assigned_to.eq.${profile.id},created_by.eq.${profile.id}`)
+        .or(orAssigned)
         .order('due_date', { ascending: true });
-      setTaskDeadlines((data || []) as TaskDeadline[]);
+      setTaskDeadlines(((data || []) as any[]).filter((t) => !t.is_template && !t.is_archived) as TaskDeadline[]);
     } catch (e) {
       console.error('Error fetching task deadlines:', e);
     }
@@ -387,7 +395,7 @@ export function CalendarSection() {
       const { data: tRows } = await sb.from('tasks')
         .select('id, title, priority, completed_at, status, board_id, assigned_to, due_date, is_template, is_archived')
         .gte('due_date', d0.toISOString()).lt('due_date', d1.toISOString())
-        .or(`assigned_to.eq.${profile!.id},created_by.eq.${profile!.id}`)
+        .or(await myTaskFilter(profile!.id))
         .order('due_date', { ascending: true });
       const tasks = ((tRows || []) as any[]).filter(t => !t.is_template && !t.is_archived);
       const boardIds = [...new Set(tasks.map(t => t.board_id).filter(Boolean))];
