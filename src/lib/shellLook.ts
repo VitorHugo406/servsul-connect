@@ -28,11 +28,16 @@ const KP = 'ewvon:shell-photo';
 const KD = 'ewvon:shell-deco';
 const KI = 'ewvon:shell-int';
 const KM = 'ewvon:shell-img';
+const KF = 'ewvon:shell-surface';
+const KO = 'ewvon:shell-op';
+const KL = 'ewvon:shell-blur';
 
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } window.dispatchEvent(new Event('ewvon:shell-look')); };
 
-export interface ShellLook { bg: ShellBg; seasonNav: boolean; photo: number; season: SeasonId | null; effective: Exclude<ShellBg, 'auto'>; deco: ShellDeco[]; intensity: 1 | 2 | 3; image: string | null }
+export interface ShellLook { bg: ShellBg; seasonNav: boolean; photo: number; season: SeasonId | null; effective: Exclude<ShellBg, 'auto'>; deco: ShellDeco[]; intensity: 1 | 2 | 3; image: string | null;
+  /** personal surface (owner 06/12/2026, like the mural's Personalização): glass or solid, panel opacity 20–100 (null = default), blur 0–30 px for the navigation and side panels (null = default 18) */
+  surface: 'glass' | 'solid'; opacity: number | null; blur: number | null }
 
 export function getShellLook(): ShellLook {
   const saved = read(KB) as ShellBg | null;
@@ -47,13 +52,20 @@ export function getShellLook(): ShellLook {
   const iv = Number(read(KI)); const intensity = (iv === 1 || iv === 3 ? iv : 2) as 1 | 2 | 3;
   const image = read(KM);
   if (effective === 'image' && !image) effective = 'mesh';
-  return { bg, seasonNav, photo, season, effective, deco, intensity, image };
+  const surface = read(KF) === 'solid' ? 'solid' : 'glass';
+  const ov = Number(read(KO)); const opacity = read(KO) && ov >= 20 && ov <= 100 ? Math.round(ov) : null;
+  const bv = Number(read(KL)); const blur = read(KL) !== null && read(KL) !== '' && bv >= 0 && bv <= 30 ? Math.round(bv) : null;
+  return { bg, seasonNav, photo, season, effective, deco, intensity, image, surface, opacity, blur };
 }
 export const setShellBg = (bg: ShellBg) => write(KB, bg);
 export const setSeasonNav = (on: boolean) => write(KS, on ? 'on' : 'off');
 export const setShellPhoto = (n: number) => write(KP, String(n));
 export const setShellDeco = (d: ShellDeco[]) => write(KD, JSON.stringify(d));
 export const setShellIntensity = (n: 1 | 2 | 3) => write(KI, String(n));
+export const setShellSurface = (v: 'glass' | 'solid') => write(KF, v);
+export const setShellOpacity = (n: number) => write(KO, String(n));
+export const setShellBlur = (n: number) => write(KL, String(n));
+export const resetShellSurface = () => { try { localStorage.removeItem(KF); localStorage.removeItem(KO); localStorage.removeItem(KL); } catch { /* ignore */ } window.dispatchEvent(new Event('ewvon:shell-look')); };
 /** Saves a downscaled copy of the person's image (data URL) for the 'image' background. Returns false when storage is full. */
 export async function setShellImage(file: File): Promise<boolean> {
   const url = URL.createObjectURL(file);

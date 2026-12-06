@@ -10,7 +10,7 @@ const TINT: Record<string, string> = { aniversario: '#ffcf3f', natal: '#e03344',
 
 export function ShellBackdrop() {
   const look = useShellLook();
-  const { effective, season, seasonNav, photo, deco, intensity, image } = look;
+  const { effective, season, seasonNav, photo, deco, intensity, image, surface, opacity, blur } = look;
   const th = season ? SEASONS[season] : null;
 
   // performance guard: modest machines (few cores / little memory) or a slow first measurement (median frame > 28 ms
@@ -42,6 +42,15 @@ export function ShellBackdrop() {
     else { delete h.dataset.season; h.style.removeProperty('--season-bar'); h.style.removeProperty('--season-tint'); }
     return () => { delete h.dataset.shellInt; delete h.dataset.shellBg; delete h.dataset.season; h.style.removeProperty('--season-bar'); };
   }, [effective, season, seasonNav, th, intensity]);
+
+  // personal surface: glass/solid + opacity + blur (shell-look.css, end: html[data-surface], html[data-ux-op], html[data-ux-blur])
+  useEffect(() => {
+    const h = document.documentElement;
+    h.dataset.surface = surface;
+    if (opacity !== null) { h.dataset.uxOp = '1'; h.style.setProperty('--ux-a', String(opacity / 100)); } else { delete h.dataset.uxOp; h.style.removeProperty('--ux-a'); }
+    if (blur !== null) { h.dataset.uxBlur = '1'; h.style.setProperty('--ux-blur', blur + 'px'); } else { delete h.dataset.uxBlur; h.style.removeProperty('--ux-blur'); }
+    return () => { delete h.dataset.surface; delete h.dataset.uxOp; delete h.dataset.uxBlur; h.style.removeProperty('--ux-a'); h.style.removeProperty('--ux-blur'); };
+  }, [surface, opacity, blur]);
 
   const decos = (
     <>

@@ -333,3 +333,25 @@ html .ewvon-main:not(.ew *) :is(.ewvon-glass-panel, .ewvon-glass-card, .ewvon-de
 html .ewvon-main:not(.ew *) .ewvon-home * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 html:not(.dark) .ewvon-main:not(.ew *) :is(.ewvon-glass-panel, .ewvon-glass-card) { background: hsl(var(--card-solid) / .62) !important; }
 html.dark .ewvon-main:not(.ew *) :is(.ewvon-glass-panel, .ewvon-glass-card) { background: hsl(var(--card-solid) / .55) !important; }
+
+/* ---------- Personal surface (owner 06/12/2026: "the same controls as Tarefas, for the whole system") ----------
+   Personalização › Fundo › Aparência dos elementos (shellLook.ts, ShellBackdrop sets the attributes on <html>):
+   - html[data-ux-op]  : --ux-a = opacity of the main panel (0.2–1); cards/panels inside follow it, nav pills and side
+                         panels get a bit more so text stays readable.
+   - html[data-ux-blur]: --ux-blur = blur of the navigation pills and side panels only (the main panel never blurs, perf).
+   - html[data-surface="solid"]: no glass anywhere in the shell (opaque tokens, no blur). Kanban keeps its own look. */
+html[data-ux-op] .ewvon-main:not(.ew *) { --card: var(--card-solid) / var(--ux-a); --background: var(--bg-solid) / calc(var(--ux-a) * .6); background: hsl(var(--card-solid) / var(--ux-a)) !important; }
+html[data-ux-op] .ewvon-main:not(.ew *) :is([data-ui="card"], .dk-panel) { background-color: hsl(var(--card-solid) / calc(var(--ux-a) * .7)) !important; }
+html[data-ux-op] .ewvon-main:not(.ew *) :is(.ewvon-glass-panel, .ewvon-glass-card) { background: hsl(var(--card-solid) / min(1, calc(var(--ux-a) + .12))) !important; }
+html[data-ux-op] :is(.ewvon-sidebar, .ewvon-brand, .ewvon-quick-nav, .ewvon-global-calendar-tabs, .ewvon-actions, .ewvon-dash-flag, .ewvon-modeflag):not(.ew *) { --gl-bg: hsl(var(--card) / min(1, calc(var(--ux-a) + .08))); }
+@media (min-width: 768px) {
+  html[data-ux-op] :is([data-ui="dialog"][data-side], [data-ui="sheet"][data-panel]):not(.tdx):not(.ew *) { --card: var(--card-solid) / var(--ux-a); background: hsl(var(--card-solid) / min(1, calc(var(--ux-a) + .16))) !important; }
+  html[data-ux-blur] :is([data-ui="dialog"][data-side], [data-ui="sheet"][data-panel]):not(.tdx):not(.ew *) { -webkit-backdrop-filter: blur(var(--ux-blur)) saturate(160%); backdrop-filter: blur(var(--ux-blur)) saturate(160%); }
+}
+html[data-ux-blur] :is(.ewvon-sidebar, .ewvon-brand, .ewvon-quick-nav, .ewvon-global-calendar-tabs, .ewvon-actions, .ewvon-dash-flag, .ewvon-modeflag):not(.ew *) { -webkit-backdrop-filter: blur(var(--ux-blur)) saturate(170%) !important; backdrop-filter: blur(var(--ux-blur)) saturate(170%) !important; }
+/* Sólido: everything opaque, no blur */
+html[data-surface="solid"] .ewvon-main:not(.ew *) { --card: var(--card-solid); --background: var(--bg-solid); background: hsl(var(--card-solid)) !important; }
+html[data-surface="solid"] .ewvon-main:not(.ew *) :is([data-ui="card"], .dk-panel, .ewvon-glass-panel, .ewvon-glass-card) { background: hsl(var(--card-solid)) !important; background-image: none !important; border-color: hsl(var(--border)) !important; }
+html[data-surface="solid"] :is(.ewvon-sidebar, .ewvon-brand, .ewvon-quick-nav, .ewvon-global-calendar-tabs, .ewvon-actions, .ewvon-dash-flag, .ewvon-modeflag):not(.ew *) { --gl-bg: hsl(var(--card)); --gl-bd: hsl(var(--border)); -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-surface="solid"] :is([data-ui="dialog"][data-side], [data-ui="sheet"][data-panel]):not(.ew *) { --card: var(--card-solid); --background: var(--bg-solid); background: hsl(var(--card-solid)) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-color: hsl(var(--border)) !important; }
+html[data-surface="solid"]:not(.dark) .ewvon-main { --dkx-bg-f6f7f9: hsl(var(--muted-solid)); }

@@ -4,7 +4,7 @@
 // stores them as `ewvon:prefs@<old uid>` and loads `ewvon:prefs@<new uid>` (nothing saved = system defaults).
 const KEYS = [
   'nuvexa:ui-personalization', 'theme',
-  'ewvon:shell-bg', 'ewvon:shell-photo', 'ewvon:shell-deco', 'ewvon:shell-int', 'ewvon:shell-img', 'ewvon:season-ui',
+  'ewvon:shell-bg', 'ewvon:shell-photo', 'ewvon:shell-deco', 'ewvon:shell-int', 'ewvon:shell-img', 'ewvon:shell-surface', 'ewvon:shell-op', 'ewvon:shell-blur', 'ewvon:season-ui',
   'ewvon:kb-look', 'ewvon:nt-look', 'ewvon:card-wide', 'ewvon:home-activity', 'ewvon:tl-deps',
 ];
 const PREFIXES = ['ewvon:kb-look:', 'ewvon:board-view:'];

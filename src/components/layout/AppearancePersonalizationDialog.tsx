@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Palette, RotateCcw, Check, Moon, Sun, Sparkles } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
-import { SHELL_BGS, SHELL_DECOS, setShellBg, setSeasonNav, setShellPhoto, setShellDeco, setShellIntensity, setShellImage, useShellLook } from '@/lib/shellLook';
+import { SHELL_BGS, SHELL_DECOS, setShellBg, setSeasonNav, setShellPhoto, setShellDeco, setShellIntensity, setShellImage, setShellSurface, setShellOpacity, setShellBlur, resetShellSurface, useShellLook } from '@/lib/shellLook';
 
 const SEASON_NAME: Record<string, string> = { aniversario: 'Seu aniversário', natal: 'Natal', anonovo: 'Ano Novo', carnaval: 'Carnaval', pascoa: 'Páscoa', maes: 'Dia das Mães', namorados: 'Dia dos Namorados', junina: 'Festa Junina', criancas: 'Dia das Crianças', halloween: 'Halloween' };
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -258,6 +258,25 @@ export function AppearancePersonalizationDialog({ open, onOpenChange }: { open: 
               <Label className="text-sm font-medium">Intensidade do fundo</Label>
               <p className="mt-1 text-xs text-muted-foreground">Mais cor atrás do vidro: ajuda a enxergar os elementos nos temas claros.</p>
               <div className="mt-2 flex gap-2">{([[1, 'Suave'], [2, 'Média'], [3, 'Forte']] as const).map(([n, l]) => <button key={n} type="button" className="ui-chip flex-1" aria-pressed={look.intensity === n} onClick={() => setShellIntensity(n)}>{l}</button>)}</div>
+            </div>
+            <div>
+              <Label className="text-sm font-medium">Aparência dos elementos</Label>
+              <p className="mt-1 text-xs text-muted-foreground">Só para você: vale para as abas, os menus e as janelas laterais do sistema.</p>
+              <div className="mt-2 flex gap-2">{([['glass', 'Vidro'], ['solid', 'Sólido']] as const).map(([v, l]) => <button key={v} type="button" className="ui-chip flex-1" aria-pressed={look.surface === v} onClick={() => setShellSurface(v)}>{l}</button>)}</div>
+              {look.surface === 'glass' ? (
+                <div className="mt-3 space-y-3">
+                  <label className="block text-xs">
+                    <span className="flex justify-between"><span>Opacidade dos painéis</span><b>{look.opacity ?? 50}%</b></span>
+                    <input type="range" min={20} max={100} step={5} value={look.opacity ?? 50} onChange={(e) => setShellOpacity(Number(e.target.value))} className="mt-1 w-full accent-[hsl(var(--primary))]" aria-label="Opacidade dos painéis" />
+                    <span className="mt-0.5 flex justify-between text-[11px] text-muted-foreground"><span>Mais transparente</span><span>Mais sólido</span></span>
+                  </label>
+                  <label className="block text-xs">
+                    <span className="flex justify-between"><span>Desfoque do vidro (menus e janelas laterais)</span><b>{look.blur ?? 18}px</b></span>
+                    <input type="range" min={0} max={30} step={1} value={look.blur ?? 18} onChange={(e) => setShellBlur(Number(e.target.value))} className="mt-1 w-full accent-[hsl(var(--primary))]" aria-label="Desfoque do vidro" />
+                  </label>
+                </div>
+              ) : null}
+              {look.surface !== 'glass' || look.opacity !== null || look.blur !== null ? <button type="button" className="mt-2 text-xs text-muted-foreground underline-offset-2 hover:underline" onClick={resetShellSurface}>Voltar ao padrão</button> : null}
             </div>
             <div>
               <Label className="text-sm font-medium">Decorações</Label>

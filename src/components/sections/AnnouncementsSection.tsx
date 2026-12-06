@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { EwwonLoader } from '@/components/common/EwwonLoader';
-import { Pin, Pencil, MoreVertical, RotateCcw, Trash2, X, Send, CalendarClock } from 'lucide-react';
+import { Pin, Pencil, MoreVertical, RotateCcw, Trash2, Send, CalendarClock } from 'lucide-react';
 import { useAnnouncements } from '@/hooks/useAnnouncements';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNotifications } from '@/hooks/useNotifications';
@@ -16,6 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { toast } from 'sonner';
 import { appConfirm } from '@/lib/appDialog';
 import { Sel } from '@/components/ui/Sel';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAnnouncementExtras, SectorPicker, useSectorNames, AckStatusDialog, AnnouncementDetailDialog, MediaPicker } from '@/components/announcements/AnnouncementExtras';
 import { removeAnnouncementMedia, uploadAnnouncementMedia, type AnnMedia } from '@/lib/announcementMedia';
 import { PollEditor, createPoll, emptyPoll, pollReady, type PollDraft } from '@/components/chat/extras/ChatPoll';
@@ -217,17 +218,16 @@ export function AnnouncementsSection() {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="dk-pg" style={{ position: 'relative' }}>
       {busy ? <div style={{ position: 'absolute', inset: 0, zIndex: 20, background: 'rgba(246,247,249,.78)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', paddingTop: 120 }}><EwwonLoader inline /></div> : null}
-      <AnimatePresence>
-        {showForm && canManageAnnouncements && (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} style={{ overflow: 'hidden' }}>
-            <div className="dk-panel dk-pad">
-              <div className="dk-hd"><h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{editingId ? 'Editar aviso' : 'Criar novo aviso'}</h2><button type="button" className="dk-ic dk-sp" onClick={() => setShowForm(false)} aria-label="Fechar formulário"><X size={17} /></button></div>
-              <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Novo / editar aviso: side panel like every other form on the PC (owner 06/12/2026); opened by the header button */}
+      <Dialog open={showForm && canManageAnnouncements} onOpenChange={setShowForm}>
+        <DialogContent className="flex max-w-xl flex-col">
+          <DialogHeader><DialogTitle>{editingId ? 'Editar aviso' : 'Novo aviso'}</DialogTitle></DialogHeader>
+              <form id="ann-form" onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-4 overflow-auto px-1 pb-2">
                 <div className="space-y-2"><Label htmlFor="title">Título *</Label><Input id="title" value={title} onChange={e => setTitle(e.target.value)} placeholder="Título do aviso" className="h-11 rounded-xl" required /></div>
                 <div className="space-y-2"><Label htmlFor="content">Conteúdo *</Label><Textarea id="content" value={content} onChange={e => setContent(e.target.value)} placeholder="Escreva o conteúdo do aviso..." rows={4} className="rounded-xl" required /></div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-2"><Label htmlFor="startAt"><CalendarClock className="mr-1 inline h-4 w-4" />Data/Hora de início *</Label><Input id="startAt" type="datetime-local" value={startAt} onChange={e => setStartAt(e.target.value)} className="h-11 rounded-xl" required /><p className="dk-hp">Agende para o futuro ou publique agora</p></div>
-                  <div className="space-y-2"><Label htmlFor="expireAt"><CalendarClock className="mr-1 inline h-4 w-4" />Data/Hora de expiração</Label><Input id="expireAt" type="datetime-local" value={expireAt} onChange={e => setExpireAt(e.target.value)} className="h-11 rounded-xl" /><p className="dk-hp">Deixe em branco para não expirar</p></div>
+                  <div className="space-y-2"><Label htmlFor="startAt"><CalendarClock className="mr-1 inline h-4 w-4" />Data/Hora de início *</Label><Input id="startAt" type="datetime-local" value={startAt} onChange={e => setStartAt(e.target.value)} className="h-11 rounded-xl" required /><p className="text-xs text-muted-foreground">Agende para o futuro ou publique agora</p></div>
+                  <div className="space-y-2"><Label htmlFor="expireAt"><CalendarClock className="mr-1 inline h-4 w-4" />Data/Hora de expiração</Label><Input id="expireAt" type="datetime-local" value={expireAt} onChange={e => setExpireAt(e.target.value)} className="h-11 rounded-xl" /><p className="text-xs text-muted-foreground">Deixe em branco para não expirar</p></div>
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-2"><Label>Prioridade</Label>
@@ -235,8 +235,8 @@ export function AnnouncementsSection() {
                   <div className="flex items-center gap-3 pt-0 sm:pt-6"><Switch id="pinned" checked={isPinned} onCheckedChange={setIsPinned} /><Label htmlFor="pinned" className="cursor-pointer"><Pin className="mr-1 inline h-4 w-4" />Fixar no topo</Label></div>
                 </div>
                 {extras.ackOn ? <>
-                  <div className="space-y-2"><Label>Quem vê este aviso</Label><SectorPicker value={targets} onChange={setTargets} /><p className="dk-hp">{targets.length ? 'Só as pessoas dos setores escolhidos (e você) verão o aviso.' : 'Todos os colaboradores da empresa.'}</p></div>
-                  <div className="flex items-start gap-3"><Switch id="requireAck" checked={requireAck} onCheckedChange={setRequireAck} /><Label htmlFor="requireAck" className="cursor-pointer"><ShieldCheck className="mr-1 inline h-4 w-4" />Exigir confirmação de leitura<span className="dk-hp block font-normal">Cada pessoa confirma com “Li e concordo” e você vê quem ainda não confirmou.</span></Label></div>
+                  <div className="space-y-2"><Label>Quem vê este aviso</Label><SectorPicker value={targets} onChange={setTargets} /><p className="text-xs text-muted-foreground">{targets.length ? 'Só as pessoas dos setores escolhidos (e você) verão o aviso.' : 'Todos os colaboradores da empresa.'}</p></div>
+                  <div className="flex items-start gap-3"><Switch id="requireAck" checked={requireAck} onCheckedChange={setRequireAck} /><Label htmlFor="requireAck" className="cursor-pointer"><ShieldCheck className="mr-1 inline h-4 w-4" />Exigir confirmação de leitura<span className="block text-xs font-normal text-muted-foreground">Cada pessoa confirma com “Li e concordo” e você vê quem ainda não confirmou.</span></Label></div>
                 </> : null}
                 {extras.pollsOn && !(editingId && extras.polls.has(editingId)) ? <>
                   <div className="flex items-center gap-3"><Switch id="withPoll" checked={withPoll} onCheckedChange={setWithPoll} /><Label htmlFor="withPoll" className="cursor-pointer"><BarChart3 className="mr-1 inline h-4 w-4" />Incluir enquete no aviso</Label></div>
@@ -245,17 +245,17 @@ export function AnnouncementsSection() {
                 {extras.mediaOn ? (
                   <div className="space-y-2"><Label><Images className="mr-1 inline h-4 w-4" />Fotos e vídeos</Label>
                     <MediaPicker existing={keptMedia} onRemoveExisting={m => setKeptMedia(k => k.filter(x => x.id !== m.id))} files={newFiles} onFiles={setNewFiles} />
-                    <p className="dk-hp">Até 6 arquivos (fotos até 10 MB, vídeos até 50 MB). Eles são apagados automaticamente quando o aviso expira.</p>
+                    <p className="text-xs text-muted-foreground">Até 6 arquivos (fotos até 10 MB, vídeos até 50 MB). Eles são apagados automaticamente quando o aviso expira.</p>
                   </div>
                 ) : null}
-                <Button type="submit" disabled={formLoading} className="h-11 w-full gap-2 rounded-full" style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
+              </form>
+          <div className="border-t border-border pt-3">
+                <Button type="submit" form="ann-form" disabled={formLoading} className="h-11 w-full gap-2 rounded-full" style={{ background: 'hsl(var(--primary))', color: 'hsl(var(--primary-foreground))' }}>
                   {formLoading ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" /> : <><Send className="h-4 w-4" />{editingId ? 'Salvar alterações' : startAt && new Date(startAt) > new Date() ? 'Agendar aviso' : 'Publicar aviso'}</>}
                 </Button>
-              </form>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <div className="dk-panel">
         <div className="dk-bar">
@@ -272,11 +272,10 @@ export function AnnouncementsSection() {
               <option value="all">Tipo: todos</option><option value="normal">Geral</option><option value="important">Importante</option><option value="urgent">Urgente</option>
             </Sel>
             {canManageAnnouncements && <button className="dk-btn" onClick={exportCsv}>Exportar</button>}
-            {canManageAnnouncements && <button className="dk-btn pri" onClick={openNew}>+ Novo aviso</button>}
           </div>
         </div>
         {sel.size > 0 && canManageAnnouncements && <div className="dk-bar" style={{ background: '#EDF3FD', padding: '10px 24px' }}><span style={{ fontWeight: 600 }}>{sel.size} selecionado{sel.size > 1 ? 's' : ''}</span><button className="dk-btn" onClick={() => handleDelete(Array.from(sel).filter(id => { const r = rows.find(x => x.a.id === id); return r && canDelete(r.a.author_id); }))}><Trash2 size={15} />Excluir selecionados</button></div>}
-        {filtered.length === 0 ? <div className="dk-empty"><b>{rows.length === 0 ? 'Nenhum aviso por aqui' : 'Nenhum aviso encontrado'}</b><div className="dk-sub" style={{ marginTop: 6 }}>{rows.length === 0 ? (canManageAnnouncements ? 'Clique em "+ Novo aviso" para criar um comunicado.' : 'Não há avisos publicados ainda.') : 'Ajuste a busca ou os filtros.'}</div></div> : (
+        {filtered.length === 0 ? <div className="dk-empty"><b>{rows.length === 0 ? 'Nenhum aviso por aqui' : 'Nenhum aviso encontrado'}</b><div className="dk-sub" style={{ marginTop: 6 }}>{rows.length === 0 ? (canManageAnnouncements ? 'Clique em "Novo Aviso", no alto da tela, para criar um comunicado.' : 'Não há avisos publicados ainda.') : 'Ajuste a busca ou os filtros.'}</div></div> : (
           <div className="dk-scroll"><table className="dk-table">
             <thead><tr>
               {canManageAnnouncements && <th style={{ width: 36 }}><input type="checkbox" aria-label="Selecionar todos" checked={sel.size > 0 && sel.size === filtered.length} onChange={e => setSel(e.target.checked ? new Set(filtered.map(r => r.a.id)) : new Set())} /></th>}

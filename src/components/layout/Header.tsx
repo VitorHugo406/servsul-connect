@@ -49,7 +49,7 @@ export function Header({ title, subtitle, activeSection = 'home', hideNotificati
   const filteredSections = useMemo(() => { if (!searchQuery) return []; const q = searchQuery.toLowerCase(); return visibleSections.filter(s => s.label.toLowerCase().includes(q) || s.description.toLowerCase().includes(q)); }, [searchQuery, visibleSections]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setShowSectionSearch((v) => !v); } }; window.addEventListener('keydown', k); const o = () => setShowSectionSearch(true); window.addEventListener('ewvon:global-search', o); return () => { window.removeEventListener('keydown', k); window.removeEventListener('ewvon:global-search', o); }; }, []);
   const showOrbsButton = hasModule('orbs') && (isAdmin || canAccess('can_access_orbs' as any)); const canCreateAnnouncement = isAdmin || canAccess('can_post_announcements');
-  const openNewAnnouncement = () => window.dispatchEvent(new CustomEvent('ewvor:open-new-announcement'));
+  const openNewAnnouncement = () => window.dispatchEvent(new CustomEvent('nuvexa:open-new-announcement'));
   return (<>
     <motion.header initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }}
       className="ewvon-topbar sticky top-0 z-30 flex min-h-[68px] items-center px-5 shadow-none">
