@@ -17,6 +17,17 @@ html:not(#_) :is(
 /* the shell navigation stays round */
 html:not(#_) :is(.ewvon-sidebar, .ewvon-quick-nav, .ewvon-actions, .ewvon-brand) .ui-btn:not(.ew *),
 html:not(#_) .ewvon-dash-flag.ui-btn:not(.ew *) { border-radius: 9999px !important; }
+/* tab actions placed in the top bar (#ewvon-header-slot) follow the navigation: round pills like "Novo Aviso" */
+html:not(#_) .ewvon-hdr-acts :is(button, a, .dk-btn, .ui-btn):not(.ew *) {
+  border-radius: 9999px !important; height: 36px !important; padding: 0 14px !important; font-size: 13px !important;
+  font-weight: 500 !important; gap: 6px !important; box-shadow: none !important;
+  border: 1px solid hsl(var(--border)) !important; background: hsl(var(--card-solid, var(--card))) !important; color: hsl(var(--foreground)) !important;
+}
+html:not(#_) .ewvon-hdr-acts :is(button, a, .dk-btn, .ui-btn):not(.ew *):hover { background: hsl(var(--muted)) !important; }
+html:not(#_) .ewvon-hdr-acts :is(.pri, .dk-btn.pri):not(.ew *) {
+  background: hsl(var(--primary)) !important; border-color: hsl(var(--primary)) !important; color: hsl(var(--primary-foreground)) !important;
+}
+html:not(#_) .ewvon-hdr-acts :is(.pri, .dk-btn.pri):not(.ew *):hover { background: hsl(var(--primary) / .88) !important; }
 /* avatar-only buttons stay round */
 html:not(#_) .ui-btn.rounded-full:is(:has(> img:only-child), :has(> span.rounded-full:only-child)):not(.ew *) { border-radius: 9999px !important; }
 /* Underlined tab bars (Gestão de Pessoas, Gerenciamento, Avaliações, War Room, Empresas…): the selected tab is marked by ONE

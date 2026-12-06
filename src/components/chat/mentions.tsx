@@ -17,6 +17,7 @@ export type MentionPerson = { id: string; name: string; photo: string | null };
 
 let people: MentionPerson[] = [];
 let byName = new Map<string, MentionPerson>();
+let byId = new Map<string, MentionPerson>();
 let names: string[] = [];
 let state: 'idle' | 'loading' | 'ready' = 'idle';
 let ver = 0;
@@ -25,6 +26,8 @@ const subs = new Set<() => void>();
 function setPeople(list: MentionPerson[]) {
   people = list;
   byName = new Map();
+  byId = new Map();
+  for (const p of list) if (!byId.has(p.id)) byId.set(p.id, p);
   for (const p of list) if (p.name && !byName.has(p.name.toLowerCase())) byName.set(p.name.toLowerCase(), p);
   byName.set('ewvonai', { id: AI_SENDER_ID, name: 'EwvonAI', photo: null });
   names = [...byName.keys()].sort((a, b) => b.length - a.length);
@@ -60,6 +63,9 @@ export function useMentionPeople() {
   useEffect(() => { loadMentionPeople(); }, []);
   return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => ver);
 }
+
+/** Person by profile id (first name registered = display name when there is one). */
+export function personById(id: string): MentionPerson | null { if (state === 'idle') loadMentionPeople(); return byId.get(id) || null; }
 
 export function findPerson(name: string): MentionPerson | null { return byName.get(name.trim().toLowerCase()) || null; }
 

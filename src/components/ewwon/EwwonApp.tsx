@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 // Ewwon mobile app — React port of the "Ewwon · App mobile" prototype,
 // backed by the existing Supabase data (see ./data.ts).
 import { useVoiceRecorder, Lock } from '@/components/common/Voice';
@@ -647,8 +648,9 @@ export default function EwwonApp() {
       m: cc.m.map((y) => {
         if (y.id !== m.id) return y;
         const mine = add ? [...y.mine, x] : y.mine.filter((e) => e !== x);
-        const r = add ? (y.r.includes(x) ? y.r : [...y.r, x]) : y.r.filter((e) => e !== x || (!y.mine.includes(e)));
-        return { ...y, mine, r };
+        const n = Math.max(0, ((y.rc || {})[x] || (y.r.includes(x) ? 1 : 0)) + (add ? 1 : -1));
+        const r = add ? (y.r.includes(x) ? y.r : [...y.r, x]) : n > 0 ? y.r : y.r.filter((e) => e !== x);
+        return { ...y, mine, r, rc: { ...(y.rc || {}), [x]: n } };
       }),
     }));
     setPickFor(null);
@@ -853,7 +855,12 @@ export default function EwwonApp() {
         setChats((all) => all.map((c) => {
           if (!c.loaded || (kind === 'sector') !== (c.kind === 'sector')) return c;
           if (!c.m.some((m) => m.id === row.message_id)) return c;
-          return { ...c, m: c.m.map((m) => (m.id !== row.message_id ? m : removed ? m : { ...m, r: m.r.includes(row.emoji) ? m.r : [...m.r, row.emoji] })) };
+          return { ...c, m: c.m.map((m) => {
+            if (m.id !== row.message_id) return m;
+            const n = Math.max(0, ((m.rc || {})[row.emoji] || (m.r.includes(row.emoji) ? 1 : 0)) + (removed ? -1 : 1));
+            const rc = { ...(m.rc || {}), [row.emoji]: n };
+            return { ...m, rc, r: n > 0 ? (m.r.includes(row.emoji) ? m.r : [...m.r, row.emoji]) : m.r.filter((e) => e !== row.emoji) };
+          }) };
         }));
       },
       onNotice: (row) => {
@@ -1389,7 +1396,7 @@ export default function EwwonApp() {
                   if (t === undefined) return { id: m.rp, n: '', t: 'Mensagem original indisponível' };
                   return { id: m.rp, n: from === meId ? 'Você' : (from && P[from]?.n) || 'Alguém', t };
                 };
-                const bubble = (m: Msg, cont = false) => <Bubble key={m.id} m={m} quote={quoteOf(m)} onQuote={jumpToMsg} onReply={curSys ? undefined : () => startReply(m)} read={m.me && (!!m.rd || (cur.kind === 'group' && !!groupWm && new Date(m.at).getTime() <= groupWm))} sender={m.from ? P[m.from] : null} group={cur.g && !cont} picking={pickFor === m.id} onPick={() => setPickFor(m.id)} onReact={(x, wrap) => toggleReaction(m, x, wrap)} onProfile={(id) => pgShow({ kind: 'profile', id })} onImage={(src, url, name, caption) => setViewer({ src, url, name, caption })} />;
+                const bubble = (m: Msg, cont = false) => <Bubble key={m.id} m={m} quote={quoteOf(m)} onQuote={jumpToMsg} onReply={curSys ? undefined : () => startReply(m)} read={m.me && (!!m.rd || (cur.kind === 'group' && !!groupWm && new Date(m.at).getTime() <= groupWm))} sender={m.from ? P[m.from] : null} group={cur.g && !cont} picking={pickFor === m.id} onPick={() => setPickFor(m.id)} onReact={(x, wrap) => toggleReaction(m, x, wrap)} rxTable={cur.kind === 'sector' ? 'message_reactions' : 'chat_reactions'} people={P} meId={meId} onProfile={(id) => pgShow({ kind: 'profile', id })} onImage={(src, url, name, caption) => setViewer({ src, url, name, caption })} />;
                 const out: JSX.Element[] = [];
                 const ms = cur.m;
                 for (let idx = 0; idx < ms.length; idx++) {
@@ -1613,14 +1620,55 @@ function Ticks({ pending, read, small }: { pending?: boolean; read?: boolean; sm
   );
 }
 
-function Bubble({ m, sender, group, picking, onPick, onReact, onProfile, onImage, read, quote, onQuote, onReply }: {
+/** WhatsApp-style "who reacted" sheet: tabs Todas / each emoji, people list, your own row removes the reaction. */
+function RxSheet({ m, table, people, meId, onClose, onRemove }: { m: Msg; table: string; people: Record<string, Person>; meId: string; onClose: () => void; onRemove: (emoji: string) => void }) {
+  const [rows, setRows] = useState<{ emoji: string; profile_id: string }[] | null>(null);
+  const [tab, setTab] = useState('all');
+  const key = m.r.join('|') + '#' + m.mine.join('|');
+  useEffect(() => {
+    let alive = true;
+    void (supabase as any).from(table).select('emoji,profile_id').eq('message_id', m.id).then(({ data }: { data: { emoji: string; profile_id: string }[] | null }) => { if (alive) setRows(data || []); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m.id, table, key]);
+  const counts = new Map<string, number>();
+  for (const r of rows || []) counts.set(r.emoji, (counts.get(r.emoji) || 0) + 1);
+  const emojis = [...counts.keys()].sort((a, b) => (counts.get(b) || 0) - (counts.get(a) || 0));
+  const total = (rows || []).length;
+  const cur = tab !== 'all' && counts.has(tab) ? tab : 'all';
+  const list = (rows || []).filter((r) => cur === 'all' || r.emoji === cur).sort((a, b) => Number(b.profile_id === meId) - Number(a.profile_id === meId));
+  const host = document.getElementById('phone') || document.body;
+  return createPortal(
+    <div className="ewx-rxs-ov" onClick={(e) => { e.stopPropagation(); onClose(); }}>
+      <div className="ewx-rxs" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Reações">
+        <div className="ewx-rxs-grab" />
+        <div className="ewx-rxs-tabs">
+          <button type="button" className={cur === 'all' ? 'on' : ''} onClick={() => setTab('all')}>Todas <b>{total || ''}</b></button>
+          {emojis.map((e) => <button key={e} type="button" className={cur === e ? 'on' : ''} onClick={() => setTab(e)}><span>{e}</span> <b>{counts.get(e)}</b></button>)}
+        </div>
+        <div className="ewx-rxs-list">
+          {rows === null ? <p className="ewx-rxs-none">Carregando…</p> : list.length === 0 ? <p className="ewx-rxs-none">Nenhuma reação.</p> : list.map((r) => {
+            const p = people[r.profile_id]; const mine = r.profile_id === meId;
+            return <button key={r.profile_id + r.emoji} type="button" className="ewx-rxs-row" disabled={!mine} onClick={() => { if (!mine) return; onRemove(r.emoji); if (list.length <= 1) onClose(); }}>
+              <span className="ewx-rxs-av" style={p ? avStyle(p) : undefined}>{p?.photo ? '' : (p?.i || '?')}</span>
+              <span className="ewx-rxs-nm"><span>{mine ? 'Você' : (p?.n || 'Usuário')}</span>{mine ? <small>Toque para remover</small> : null}</span>
+              <span className="ewx-rxs-em">{r.emoji}</span>
+            </button>;
+          })}
+        </div>
+      </div>
+    </div>, host);
+}
+
+function Bubble({ m, sender, group, picking, onPick, onReact, onProfile, onImage, read, quote, onQuote, onReply, rxTable, people, meId }: {
+  rxTable?: string; people?: Record<string, Person>; meId?: string;
   quote?: { id: string; n: string; t: string } | null; onQuote?: (id: string) => void; onReply?: () => void;
   read?: boolean; m: Msg; sender: Person | null; group: boolean; picking: boolean; onPick: () => void; onReact: (x: string, wrap: HTMLElement | null) => void; onProfile: (id: string) => void; onImage: (src: string, url: string, name: string, caption?: string) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const tm = useRef<number>();
   const [moreRx, setMoreRx] = useState(false);
-  const [rxAll, setRxAll] = useState(false);   // WhatsApp-like: 4 reactions + "+N", tap shows them all
+  const [rxOpen, setRxOpen] = useState(false);   // WhatsApp-like: one pill, tap opens the "who reacted" sheet
   const gm = !m.me && !!sender && group;
   // Keep the reaction picker inside the screen (stickers side by side sit near the edges).
   useLayoutEffect(() => {
@@ -1648,8 +1696,9 @@ function Bubble({ m, sender, group, picking, onPick, onReact, onProfile, onImage
     g.dx = v; setDx(v);
   };
   const swEnd = () => { const g = sw.current; sw.current = null; if (g?.on && g.dx >= 56) onReply?.(); setDx(0); };
-  const rxCut = !rxAll && m.r.length > 5;
-  const rx = m.r.length ? <div className="rx" style={{ display: 'flex' }}>{(rxCut ? m.r.slice(0, 4) : m.r).map((e) => <span key={e} onClick={(ev) => { ev.stopPropagation(); onReact(e, ref.current); }}>{e}</span>)}{rxCut ? <span className="rx-more" onClick={(ev) => { ev.stopPropagation(); setRxAll(true); }}>+{m.r.length - 4}</span> : rxAll && m.r.length > 5 ? <span className="rx-more" onClick={(ev) => { ev.stopPropagation(); setRxAll(false); }}>−</span> : null}</div> : <div className="rx" style={{ display: 'none' }} />;
+  const rxSorted = [...m.r].sort((a, b) => ((m.rc || {})[b] || 1) - ((m.rc || {})[a] || 1));
+  const rxTotal = m.r.reduce((n, e) => n + Math.max(1, (m.rc || {})[e] || 1), 0);
+  const rx = m.r.length ? <div className="rx" style={{ display: 'flex' }}><button type="button" className={'rx-pill' + (m.mine.length ? ' mine' : '')} onClick={(ev) => { ev.stopPropagation(); setRxOpen(true); }} aria-label={`${rxTotal} reações. Ver quem reagiu`}>{rxSorted.slice(0, 3).map((e) => <span key={e}>{e}</span>)}{rxTotal > 1 ? <b>{rxTotal}</b> : null}</button>{rxOpen ? <RxSheet m={m} table={rxTable || 'chat_reactions'} people={people || {}} meId={meId || ''} onClose={() => setRxOpen(false)} onRemove={(e) => onReact(e, ref.current)} /> : null}</div> : <div className="rx" style={{ display: 'none' }} />;
   const tmh = <div className="tm">{m.h}{m.me ? <> · <Ticks pending={m.pending} read={read} /></> : null}</div>;
   const stk = parseSticker(m.t);
   const callRoom = parseCall(m.t);

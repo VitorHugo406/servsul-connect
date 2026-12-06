@@ -105,8 +105,11 @@ export function EvaluationsSection() {
     if (e.kind !== 'experience') return <span>—</span>;
     const r = recs[e.evaluatedId]; const d = r ? daysSinceAdmission(r) : null;
     if (r == null || d == null) return <span>—</span>;
-    const end = brDate(contractDates(r).end2).slice(0, 5);
-    return <div><div className="dk-pr"><div className="dk-rb w90"><i style={{ width: `${Math.max(0, Math.min(100, (d / 90) * 100))}%` }} /></div>Dia {Math.min(d, 90)} de 90</div><div className="dk-sub">{d >= 90 ? `Encerrada em ${end}` : `Termina em ${end}`}</div></div>;
+    // 1st period counts to 45 days (ends at end1), the 2nd to 90 (ends at end2)
+    const lim = e.formType === 'exp45' ? 45 : 90;
+    const cd = contractDates(r);
+    const end = brDate(lim === 45 ? cd.end1 : cd.end2).slice(0, 5);
+    return <div><div className="dk-pr"><div className="dk-rb w90"><i style={{ width: `${Math.max(0, Math.min(100, (d / lim) * 100))}%` }} /></div>Dia {Math.min(d, lim)} de {lim}</div><div className="dk-sub">{d >= lim ? `Encerrada em ${end}` : `Termina em ${end}`}</div></div>;
   };
 
   return (

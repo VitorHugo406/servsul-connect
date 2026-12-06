@@ -28,7 +28,7 @@ export interface Person {
   /** The "Comunicados" system sender: animated avatar, no profile page, read-only DM. */
   sys?: boolean;
 }
-export interface Msg { id: string; t: string; at: string; h: string; me: boolean; from: string | null; r: string[]; mine: string[]; pending?: boolean; rd?: boolean; rp?: string | null; rq?: { from: string | null; t: string } | null }
+export interface Msg { id: string; t: string; at: string; h: string; me: boolean; from: string | null; r: string[]; mine: string[]; /** reactions per emoji (count) */ rc?: Record<string, number>; pending?: boolean; rd?: boolean; rp?: string | null; rq?: { from: string | null; t: string } | null }
 export interface ChatSet { pin: boolean; mute: boolean; muteUntil: number; muteDur: number; fs: number; ff: number; col: number; wall: number }
 export interface Summary { id?: string; on: boolean; h: number; d: number; it: Record<string, boolean> }
 export type ChatKind = 'sector' | 'dm' | 'group';
@@ -460,14 +460,15 @@ export async function loadMessages(chat: Chat, meId: string): Promise<Msg[]> {
   }
   rows.reverse();
   const ids = rows.map((m) => m.id);
-  const reactions = new Map<string, { r: string[]; mine: string[] }>();
+  const reactions = new Map<string, { r: string[]; mine: string[]; rc: Record<string, number> }>();
   if (ids.length) {
     const rr = chat.kind === 'sector'
       ? await sb.from('message_reactions').select('message_id,emoji,profile_id').in('message_id', ids)
       : await sb.from('chat_reactions').select('message_id,emoji,profile_id').in('message_id', ids);
     for (const x of rr.data || []) {
-      const cur = reactions.get(x.message_id) || { r: [], mine: [] };
+      const cur = reactions.get(x.message_id) || { r: [], mine: [], rc: {} };
       if (!cur.r.includes(x.emoji)) cur.r.push(x.emoji);
+      cur.rc[x.emoji] = (cur.rc[x.emoji] || 0) + 1;
       if (x.profile_id === meId) cur.mine.push(x.emoji);
       reactions.set(x.message_id, cur);
     }
@@ -497,8 +498,8 @@ export function orderMsgs(list: Msg[]): Msg[] {
   return [...done, ...list.filter((m) => m.pending)];
 }
 
-export function toMsg(m: { id: string; from: string; t: string; at: string }, meId: string, rx?: { r: string[]; mine: string[] }): Msg {
-  return { id: m.id, t: plainText(m.t), at: m.at, h: fmtTime(m.at), me: m.from === meId, from: m.from === meId ? null : m.from, r: rx?.r || [], mine: rx?.mine || [] };
+export function toMsg(m: { id: string; from: string; t: string; at: string }, meId: string, rx?: { r: string[]; mine: string[]; rc?: Record<string, number> }): Msg {
+  return { id: m.id, t: plainText(m.t), at: m.at, h: fmtTime(m.at), me: m.from === meId, from: m.from === meId ? null : m.from, r: rx?.r || [], mine: rx?.mine || [], rc: rx?.rc || {} };
 }
 
 /** Messages may contain light HTML/markdown from the desktop chat; the mobile bubbles show plain text. */

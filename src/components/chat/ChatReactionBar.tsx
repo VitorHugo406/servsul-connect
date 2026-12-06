@@ -9,6 +9,7 @@ import { reactedJustNow, reactionBurst } from '@/lib/reactionFx';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ChatEmojiGrid } from './ChatEmojiGrid';
 import { REACTION_EMOJIS } from '@/lib/chatReactionEmojis';
+import { personById, useMentionPeople } from './mentions';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sb = supabase as any;
@@ -44,11 +45,12 @@ export function useChatReactions(kind: 'dm' | 'group', messageIds: string[], meI
   }, [kind]);
 
   const get = useCallback((messageId: string) => {
-    const map = new Map<string, { emoji: string; count: number; mine: boolean }>();
+    const map = new Map<string, { emoji: string; count: number; mine: boolean; who: string[] }>();
     for (const r of rows) {
       if (r.message_id !== messageId) continue;
-      const cur = map.get(r.emoji) || { emoji: r.emoji, count: 0, mine: false };
+      const cur = map.get(r.emoji) || { emoji: r.emoji, count: 0, mine: false, who: [] };
       cur.count += 1;
+      cur.who.push(r.profile_id);
       if (r.profile_id === meId) cur.mine = true;
       map.set(r.emoji, cur);
     }
@@ -86,52 +88,74 @@ export function useReactionBoom(emojis: string[]) {
   return boom;
 }
 
-type Chip = { emoji: string; count: number; mine: boolean };
-/** Keeps a removed chip on screen for 180ms so it can shrink away (mobile has no exit, desktop adds a short one). */
-function useLeaving(reactions: Chip[]) {
-  const prev = useRef<Chip[]>(reactions);
-  const [leaving, setLeaving] = useState<Chip[]>([]);
-  const key = reactions.map((r) => r.emoji).join('|');
-  useEffect(() => {
-    const gone = prev.current.filter((p) => !reactions.some((r) => r.emoji === p.emoji));
-    prev.current = reactions;
-    if (!gone.length) return;
-    setLeaving(gone);
-    const t = window.setTimeout(() => setLeaving([]), 180);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return leaving.filter((l) => !reactions.some((r) => r.emoji === l.emoji));
-}
+export type RxPerson = { id: string; name: string; photo: string | null; mine: boolean };
+export type RxItem = { emoji: string; count: number; mine: boolean; people: RxPerson[] };
 
-/** Like WhatsApp: at most REACTION_LIMIT chips (most used first, original order on ties), then "+N" that shows them all. */
-export const REACTION_LIMIT = 4;
-export function limitReactions<T extends { count: number }>(list: T[], all: boolean): { shown: T[]; hidden: number } {
-  const sorted = list.map((r, i) => ({ r, i })).sort((a, b) => b.r.count - a.r.count || a.i - b.i).map((x) => x.r);
-  if (all || sorted.length <= REACTION_LIMIT + 1) return { shown: sorted, hidden: 0 };
-  return { shown: sorted.slice(0, REACTION_LIMIT), hidden: sorted.length - REACTION_LIMIT };
-}
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 
-export function ChatReactionBar({ reactions, isOwn, onToggle }: { reactions: { emoji: string; count: number; mine: boolean }[]; isOwn: boolean; onToggle: (emoji: string) => void }) {
+/** WhatsApp-style reactions: ONE compact pill under the bubble (up to 3 emojis, most used first, + total) and a
+ *  panel with tabs "Todas N" / each emoji and the list of people; your own row removes your reaction. */
+export function ReactionPill({ items, isOwn, onToggle, boom }: { items: RxItem[]; isOwn: boolean; onToggle: (emoji: string, origin: Element | null) => void; boom?: boolean }) {
   const [open, setOpen] = useState(false);
-  const [all, setAll] = useState(false);
-  const { shown, hidden } = limitReactions(reactions, all);
+  const [tab, setTab] = useState<string>('all');
+  const sorted = useMemo(() => items.map((r, i) => ({ r, i })).sort((a, b) => b.r.count - a.r.count || a.i - b.i).map((x) => x.r), [items]);
+  const total = sorted.reduce((n, r) => n + r.count, 0);
+  const cur = tab === 'all' || !sorted.some((r) => r.emoji === tab) ? 'all' : tab;
+  const rows = useMemo(() => {
+    const src = cur === 'all' ? sorted : sorted.filter((r) => r.emoji === cur);
+    const out: { p: RxPerson; emoji: string }[] = [];
+    for (const r of src) for (const p of r.people) out.push({ p, emoji: r.emoji });
+    return out.sort((a, b) => Number(b.p.mine) - Number(a.p.mine));
+  }, [sorted, cur]);
+  if (!sorted.length) return null;
+  const mine = sorted.some((r) => r.mine);
+  return (
+    <Popover open={open} onOpenChange={(v) => { setOpen(v); if (v) setTab('all'); }}>
+      <PopoverTrigger asChild>
+        <button type="button" className={cn('chat-rxpill', mine && 'is-mine', boom && 'boom')} aria-label={`${total} ${total === 1 ? 'reação' : 'reações'}. Ver quem reagiu`}>
+          <span className="chat-rxpill-e">{sorted.slice(0, 3).map((r) => <span key={r.emoji}>{r.emoji}</span>)}</span>
+          {total > 1 ? <b>{total}</b> : null}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent side="top" align={isOwn ? 'end' : 'start'} sideOffset={6} collisionPadding={12} avoidCollisions className="chat-rxpanel z-[500] w-[300px] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+        <div className="chat-rxtabs" role="tablist" aria-label="Reações">
+          <button type="button" role="tab" aria-selected={cur === 'all'} className={cn(cur === 'all' && 'on')} onClick={() => setTab('all')}>Todas <b>{total}</b></button>
+          {sorted.map((r) => (
+            <button key={r.emoji} type="button" role="tab" aria-selected={cur === r.emoji} className={cn(cur === r.emoji && 'on')} onClick={() => setTab(r.emoji)}><span>{r.emoji}</span> <b>{r.count}</b></button>
+          ))}
+        </div>
+        <div className="chat-rxlist">
+          {rows.length === 0 ? <p className="chat-rxnone">Carregando quem reagiu…</p> : rows.map(({ p, emoji }) => {
+            const body = <>
+              <span className="chat-rxav">{p.photo ? <img src={p.photo} alt="" /> : initials(p.name)}</span>
+              <span className="chat-rxnm"><span>{p.mine ? 'Você' : p.name}</span>{p.mine ? <small>Clique para remover</small> : null}</span>
+              <span className="chat-rxem">{emoji}</span>
+            </>;
+            return p.mine
+              ? <button key={`${p.id}-${emoji}`} type="button" className="chat-rxrow is-mine" onClick={(e) => { onToggle(emoji, e.currentTarget); if (rows.length <= 1) setOpen(false); }}>{body}</button>
+              : <div key={`${p.id}-${emoji}`} className="chat-rxrow">{body}</div>;
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function ChatReactionBar({ reactions, isOwn, onToggle, meId }: { reactions: { emoji: string; count: number; mine: boolean; who?: string[] }[]; isOwn: boolean; onToggle: (emoji: string) => void; meId?: string }) {
+  useMentionPeople();
+  const [open, setOpen] = useState(false);
   const boom = useReactionBoom(reactions.map((r) => r.emoji));
-  const leaving = useLeaving(reactions);
   const toggle = (emoji: string, origin: Element | null) => {
     if (!reactions.some((r) => r.emoji === emoji && r.mine)) reactionBurst(origin, emoji);
     onToggle(emoji);
   };
+  const items: RxItem[] = reactions.map((r) => ({
+    emoji: r.emoji, count: r.count, mine: r.mine,
+    people: (r.who || []).map((id) => { const p = personById(id); return { id, name: p?.name || 'Usuário', photo: p?.photo || null, mine: !!meId && id === meId }; }),
+  }));
   return (
     <div className={cn('chat-reactions', isOwn && 'is-own')}>
-      {shown.map((r) => (
-        <button key={r.emoji} type="button" className={cn('chat-reaction', r.mine && 'is-mine', boom.includes(r.emoji) && 'boom')} onClick={(e) => toggle(r.emoji, e.currentTarget)}>
-          <span>{r.emoji}</span>{r.count > 1 ? <b>{r.count}</b> : null}
-        </button>
-      ))}
-      {hidden > 0 ? <button type="button" className="chat-reaction chat-reaction-more" onClick={() => setAll(true)} aria-label={`Ver mais ${hidden} reações`}>+{hidden}</button> : null}
-      {all && reactions.length > REACTION_LIMIT + 1 ? <button type="button" className="chat-reaction chat-reaction-more" onClick={() => setAll(false)} aria-label="Mostrar menos reações">−</button> : null}
-      {leaving.map((r) => <span key={`l-${r.emoji}`} className="chat-reaction is-leaving" aria-hidden="true"><span>{r.emoji}</span></span>)}
+      <ReactionPill items={items} isOwn={isOwn} onToggle={toggle} boom={boom.length > 0} />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild><button type="button" className="chat-reaction-add" aria-label="Reagir"><SmilePlus className="h-3.5 w-3.5" /></button></PopoverTrigger>
         <PopoverContent side="top" align={isOwn ? 'end' : 'start'} collisionPadding={12} avoidCollisions className="chat-emoji-popover chat-rx-popover z-[500] w-auto p-2">

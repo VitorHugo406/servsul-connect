@@ -81,11 +81,11 @@ export function Header({ title, subtitle, activeSection = 'home', hideNotificati
         </nav>
 
         {activeSection === 'calendar' && (
-          <div className="ewvon-global-calendar-tabs ewvon-calendar-tabs-intro flex shrink-0 items-center gap-1 rounded-full border border-slate-200/90 bg-slate-100/80 p-1" role="group" aria-label="Visualização do calendário">
+          <div className="ewvon-global-calendar-tabs ewvon-calendar-tabs-intro flex shrink-0 items-center gap-1 rounded-full px-2" role="group" aria-label="Visualização do calendário">
             {(['month', 'week', 'day'] as const).map((mode) => (
               <button key={mode} type="button"
                 onClick={() => { setCalendarViewMode(mode); window.dispatchEvent(new CustomEvent('ewvon:calendar-view-change', { detail: mode })); }}
-                className={`ewvon-global-calendar-tab rounded-full px-3 py-1.5 text-[11px] font-medium transition-all ${calendarViewMode === mode ? 'bg-white text-slate-950 shadow-sm' : 'text-slate-500 hover:bg-white/70 hover:text-slate-900'}`}
+                className={`ewvon-global-calendar-tab inline-flex h-10 shrink-0 items-center justify-center rounded-full px-4 text-[13px] font-medium leading-none transition-colors ${calendarViewMode === mode ? 'bg-slate-950 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'}`}
                 data-calendar-view={mode} aria-pressed={calendarViewMode === mode}
               >{mode === 'month' ? 'Mês' : mode === 'week' ? 'Semana' : 'Dia'}</button>
             ))}
